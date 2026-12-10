@@ -1,0 +1,102 @@
+# Setup guide
+
+How to run the Tailor Business Management System locally and connect it to Supabase.
+For product scope and rules, see the root `README.md`.
+
+## 1. Requirements
+
+| Tool | Version | Why |
+|---|---|---|
+| Node.js | 20.9 or newer | Runs Next.js |
+| pnpm | 10 | Package manager (`corepack enable` installs it) |
+| Docker Desktop | running | Only needed for the local database tests |
+| Supabase CLI | installed with `pnpm install` | Migrations and tests (`pnpm exec supabase …`). CLI v3 targets the **local** stack by default; add `--remote` for your hosted project. |
+
+## 2. Supabase project (one-time, in the dashboard)
+
+1. **Turn off public sign-ups**: Authentication → Sign In / Providers → turn off *Allow new users to sign up*.
+2. **Create the owner account**: Authentication → Users → *Add user* → email + strong password (at least 8 characters).
+3. **URLs**: Authentication → URL Configuration
+   - Site URL: `http://localhost:3000` (change to the production URL when you deploy)
+   - Redirect URLs: add `http://localhost:3000/**` (and later `https://<your-domain>/**`)
+4. **Password-reset email**: Authentication → Emails → *Reset Password* template. Replace the link with:
+   ```html
+   <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password">Choose a new password</a>
+   ```
+   The same template is in `supabase/templates/recovery.html`.
+5. **Before going live**: set up custom SMTP (Authentication → Emails → SMTP). Supabase's built-in email only sends a few messages per hour.
+
+The storage bucket is created by a migration. You do not create it by hand.
+
+## 3. Environment variables
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable | Where to find it |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings → API Keys → Publishable key (older projects: `anon` key) |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally; your real URL in production |
+
+Never add the service-role / secret key. The app does not use it.
+
+## 4. Apply the database migrations
+
+```bash
+pnpm install
+pnpm exec supabase login
+pnpm exec supabase link --project-ref <your-project-ref>   # ref = the part before .supabase.co
+pnpm db:push                                               # = supabase db push --remote (applies supabase/migrations/*)
+```
+
+## 5. Run the app
+
+```bash
+pnpm dev        # http://localhost:3000
+```
+
+First sign-in: you'll be asked for your business name once (`/setup`), then land on the dashboard.
+
+## 6. Checks and tests
+
+| Command | What it checks |
+|---|---|
+| `pnpm typecheck` | TypeScript |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Unit tests (formatting, validation, redirect safety, logo checks) |
+| `pnpm build` | Production build |
+| `pnpm check` | All of the above |
+| `pnpm db:start` then `pnpm db:test` | **Access-boundary tests** (pgTAP) against a local Supabase in Docker |
+
+`pnpm db:test` creates two owners (A and B) and proves A cannot read, change or upload into B's data, and that signed-out visitors see nothing. It runs in a transaction and never touches your hosted project. Stop the local stack afterwards with `pnpm exec supabase stop`.
+
+## 7. Database (Milestone 1)
+
+| Migration | Creates |
+|---|---|
+| `20261210120000_foundation.sql` | `business_settings`, `profiles`, `set_updated_at()`, `handle_new_user()` trigger, `current_business_id()`, `create_business()`, privileges, RLS policies |
+| `20261210120100_storage_business_assets.sql` | Private `business-assets` bucket (PNG/JPEG/WebP, 2 MB) + storage policies |
+
+**Scoping model:** every business table has a `business_id`. `business_settings.id` is the business id. A user's business is found through `profiles.business_id` by `current_business_id()`, which every RLS policy uses. Staff accounts later = more profiles on the same business, no data migration.
+
+**Key protections**
+- RLS is on for both tables. Signed-out visitors have no table access.
+- Owners cannot insert or delete businesses directly, change a business id, or move their profile to another business (column-level grants).
+- A business is created only through `create_business()`, once per user, in one transaction.
+- Logos live in `<business_id>/…` in a private bucket. Policies allow access only to your own folder. The app shows logos through 1-hour signed links. Uploads are checked by their actual bytes, so a renamed file is rejected, and SVG is not allowed.
+
+After changing the schema, regenerate types with `pnpm db:types`.
+
+## 8. Technical decisions
+
+| Decision | Reason |
+|---|---|
+| Next.js 16 `proxy.ts` (formerly `middleware.ts`) | Refreshes the Supabase session and redirects signed-out users before any page renders |
+| Session checked with `getClaims()` on the server, never `getSession()` | `getClaims()` verifies the token, so a forged cookie is rejected |
+| Cache Components kept on (Next.js default) | Pages that read the session sit behind `<Suspense>`, so nothing private is ever prerendered |
+| Geist font from the `geist` npm package | Self-hosted, so builds don't depend on Google Fonts |
+| shadcn/ui components added by hand in `src/components/ui` | Same code shadcn/ui generates (Radix-based); `components.json` is set up so `pnpm dlx shadcn add <name>` works later |
+| No browser Supabase client yet | Milestone 1 does all reads and writes on the server; it's added when a feature needs it |
+| Dates shown with built-in `Intl` in Africa/Lagos time | No extra date library needed |
