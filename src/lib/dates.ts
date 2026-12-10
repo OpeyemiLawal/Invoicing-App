@@ -55,3 +55,37 @@ export function daysBetween(from: string, to: string): number {
   const [y2, m2, d2] = to.split("-").map(Number);
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
 }
+
+/** Lagos is UTC+1 all year (no daylight saving). */
+export const LAGOS_OFFSET = "+01:00";
+
+/** Current Lagos wall-clock time as "YYYY-MM-DDTHH:mm" (for datetime-local inputs). */
+export function nowInLagosLocal(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+const LOCAL_DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/** True for a real "YYYY-MM-DDTHH:mm" value. */
+export function isLocalDateTime(value: string): boolean {
+  const m = LOCAL_DATETIME.exec(value);
+  if (!m) return false;
+  const [, , , , hh, mm] = m;
+  return isDateOnly(value.slice(0, 10)) && Number(hh) < 24 && Number(mm) < 60;
+}
+
+/** "2026-12-10T14:05" (Lagos wall clock) -> "2026-12-10T14:05:00+01:00" (exact instant). */
+export function lagosLocalToIso(value: string): string {
+  if (!isLocalDateTime(value)) throw new RangeError(`Invalid date and time: ${value}`);
+  return `${value}:00${LAGOS_OFFSET}`;
+}

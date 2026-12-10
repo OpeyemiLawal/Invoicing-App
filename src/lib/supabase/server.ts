@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { createServerClient } from "@supabase/ssr";
 
 import { getEnv } from "@/lib/env";
@@ -13,6 +14,9 @@ import type { Database } from "@/lib/supabase/database.types";
 export async function createClient() {
   // Read cookies first: this marks the request as dynamic before anything else runs.
   const cookieStore = await cookies();
+  // The Supabase client reads the clock (Date.now) for session expiry. io() tells
+  // Next.js (Cache Components) this happens at request time, never in the static shell.
+  await io();
   const env = getEnv();
 
   return createServerClient<Database>(

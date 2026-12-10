@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { Pencil, Ruler, User } from "lucide-react";
 
 import { getOrder } from "@/lib/data/orders";
+import { getActiveInvoiceForOrder } from "@/lib/data/invoices";
+import { CreateInvoiceFromOrderButton } from "@/components/invoices/create-invoice-button";
+import { InvoiceStatusBadge } from "@/components/invoices/invoice-status-badge";
 import { formatDateOnly, todayInLagos } from "@/lib/dates";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { isOpenOrder } from "@/lib/orders/status";
@@ -30,6 +33,7 @@ const FLASH = { created: "Order created.", saved: "Order saved." };
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const { id } = await params;
   const order = await getOrder(id);
+  const invoice = await getActiveInvoiceForOrder(id);
   const today = todayInLagos();
   const open = isOpenOrder(order.status);
 
@@ -58,6 +62,28 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
       </div>
 
       <OrderStatusActions orderId={order.id} status={order.status} />
+
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
+        {invoice ? (
+          <>
+            <span className="text-muted-foreground">Invoice</span>
+            <Link href={`/invoices/${invoice.id}`} className="font-medium underline-offset-4 hover:underline">
+              {invoice.invoice_number ?? "Draft invoice"}
+            </Link>
+            <InvoiceStatusBadge status={invoice.payment_status} />
+            {invoice.status === "issued" && invoice.balance_due !== null && (
+              <span className="text-muted-foreground">Balance {formatNaira(invoice.balance_due)}</span>
+            )}
+          </>
+        ) : order.status === "cancelled" ? (
+          <span className="text-muted-foreground">Cancelled orders can&apos;t be invoiced.</span>
+        ) : (
+          <>
+            <span className="flex-1 text-muted-foreground">No invoice yet. Create one from this order&apos;s items.</span>
+            <CreateInvoiceFromOrderButton orderId={order.id} />
+          </>
+        )}
+      </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

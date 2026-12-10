@@ -88,16 +88,8 @@ export async function uploadLogo(formData: FormData): Promise<ActionResult> {
 
   const supabase = await createClient();
 
-  const { data: current, error: loadError } = await supabase
-    .from("business_settings")
-    .select("logo_path")
-    .eq("id", businessId)
-    .single();
-  if (loadError) {
-    return { ok: false, error: "We couldn't load your settings. Please try again." };
-  }
-
-  // New file name each time, so browsers never show a stale cached logo.
+  // New file name each time, so browsers never show a stale cached logo and
+  // earlier logo files (used by issued documents) are never overwritten.
   const newPath = `${businessId}/logo-${randomUUID()}.${check.extension}`;
   const storage = supabase.storage.from(BUSINESS_ASSETS_BUCKET);
 
@@ -119,9 +111,8 @@ export async function uploadLogo(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "We couldn't save the new logo. Please try again." };
   }
 
-  if (current.logo_path && current.logo_path !== newPath) {
-    await storage.remove([current.logo_path]); // best effort clean-up
-  }
+  // The previous logo file is intentionally KEPT: issued invoices and receipts
+  // store the exact logo path they were issued with, so it must stay available.
 
   revalidatePath("/", "layout");
   return { ok: true, message: "Logo updated." };
@@ -149,7 +140,7 @@ export async function removeLogo(): Promise<ActionResult> {
     return { ok: false, error: "We couldn't remove the logo. Please try again." };
   }
 
-  await supabase.storage.from(BUSINESS_ASSETS_BUCKET).remove([current.logo_path]);
+  // The file itself is kept for invoices and receipts that were issued with it.
 
   revalidatePath("/", "layout");
   return { ok: true, message: "Logo removed." };

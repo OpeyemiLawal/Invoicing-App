@@ -5,6 +5,9 @@ import { Archive, ClipboardList, Mail, MapPin, Pencil, Phone, Plus, Ruler } from
 import { getCustomer } from "@/lib/data/customers";
 import { listMeasurementProfiles } from "@/lib/data/measurements";
 import { listCustomerOrders } from "@/lib/data/orders";
+import { listCustomerInvoices } from "@/lib/data/invoices";
+import { getCustomerBalance, listCustomerPayments } from "@/lib/data/payments";
+import { CustomerFinances } from "@/components/customers/customer-finances";
 import { formatDateOnly, todayInLagos } from "@/lib/dates";
 import { formatDate, formatNaira } from "@/lib/format";
 import { GENDER_LABELS } from "@/lib/validation/customer";
@@ -28,7 +31,13 @@ const FLASH = {
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
   const customer = await getCustomer(id);
-  const [profiles, orders] = await Promise.all([listMeasurementProfiles(id), listCustomerOrders(id)]);
+  const [profiles, orders, invoices, payments, balance] = await Promise.all([
+    listMeasurementProfiles(id),
+    listCustomerOrders(id),
+    listCustomerInvoices(id),
+    listCustomerPayments(id),
+    getCustomerBalance(id),
+  ]);
   const archived = Boolean(customer.archived_at);
   const today = todayInLagos();
 
@@ -183,6 +192,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </CardContent>
         )}
       </Card>
+
+      <CustomerFinances
+        customerId={id}
+        archived={archived}
+        balance={balance}
+        invoices={invoices}
+        payments={payments}
+      />
     </div>
   );
 }

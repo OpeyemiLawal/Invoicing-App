@@ -34,3 +34,24 @@ export function normaliseNairaInput(input: string): string | null {
   const kobo = parseNairaToKobo(input);
   return kobo === null ? null : koboToDecimalString(kobo);
 }
+
+/**
+ * Percentage helper for discounts: subtotal x pct / 100, rounded half-up to
+ * the nearest kobo, in exact integer arithmetic. The result is what gets
+ * saved (a fixed naira amount); the percentage itself is never stored.
+ * pct accepts up to 2 decimal places ("12.5"). Returns null if invalid.
+ */
+export function percentOfKobo(subtotalKobo: bigint, pct: string): bigint | null {
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(pct.trim());
+  if (!m) return null;
+  const hundredths = BigInt(m[1]) * BigInt(100) + BigInt((m[2] ?? "").padEnd(2, "0") || "0");
+  if (hundredths > BigInt(10000)) return null; // more than 100%
+  const numerator = subtotalKobo * hundredths;
+  const denominator = BigInt(10000);
+  return (numerator + denominator / BigInt(2)) / denominator;
+}
+
+/** True for "0", "0.00", "000.0" etc. (exact, string-based). */
+export function isZeroAmount(value: string | null | undefined): boolean {
+  return /^0*(\.0*)?$/.test((value ?? "").trim()) && (value ?? "").trim() !== "";
+}
