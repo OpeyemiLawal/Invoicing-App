@@ -71,7 +71,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
             <Link href={`/customers/${order.customer.id}`} className="font-medium hover:underline">
               {order.customer.full_name}
             </Link>
-            <span className="text-muted-foreground">{order.customer.phone}</span>
+            <span className="text-muted-foreground">{order.customer.phone ?? "No phone number"}</span>
             {order.customer.archived_at && <span className="text-xs text-amber-700">Archived customer</span>}
           </CardContent>
         </Card>

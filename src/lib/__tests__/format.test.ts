@@ -32,3 +32,15 @@ describe("formatNaira", () => {
     expect(() => formatNaira("abc")).toThrow(RangeError);
   });
 });
+
+describe("formatMeasurement", async () => {
+  const { formatMeasurement } = await import("@/lib/format");
+  it.each([
+    ["86", "86.0"],
+    ["102.5", "102.5"],
+    ["150.0", "150.0"],
+    ["99.50", "99.5"],
+  ])("%s -> %s", (input, out) => {
+    expect(formatMeasurement(input)).toBe(out);
+  });
+});

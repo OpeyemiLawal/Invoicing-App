@@ -92,13 +92,13 @@ First sign-in: you'll be asked for your business name once (`/setup`), then land
 
 | Rule | How the database enforces it |
 |---|---|
-| Measurement history is permanent | `measurement_profiles` / `measurement_values` have triggers that block every UPDATE and DELETE (even by the database owner). "Editing" records a new dated set. |
+| Measurement history is permanent | `measurement_profiles` / `measurement_values` have triggers that block every UPDATE, DELETE and TRUNCATE (even by the database owner). "Editing" records a new dated set. |
 | Renaming/hiding a field never changes history | Each value stores a snapshot of the field name and unit. Fields are hidden (`archived_at`), never deleted. |
 | Orders keep their measurement set | `orders.measurement_profile_id` never changes automatically; a composite foreign key requires the set to belong to the order's customer. |
 | Order numbers | `ORD-YYYY-NNNN`, issued by `create_order()` from a row-locked counter per business and year (restarts every 1 January, Lagos time). Unique constraints on `(business_id, order_number)` and `(business_id, order_year, order_seq)`. A repeated submit with the same request id returns the first order. |
-| Exact totals | `order_items.line_total` = `quantity × unit_price` (generated `numeric` column); order totals come from the `orders_with_totals` view. Prices with more than 2 decimals are rejected, not rounded. |
+| Exact totals | `order_items.line_total` = `quantity × unit_price` (generated `numeric` column); order totals come from the `orders_with_totals` view. `unit_price` and measurement `value` are unconstrained `numeric` with CHECK constraints (`= round(x, 2)` / `round(x, 1)`), so extra decimals are rejected on every write path, never silently rounded. |
 | Dates | `order_date` and `expected_delivery_date` are `date` (no time zone). |
-| Customers | Never deleted. Archiving sets `archived_at` and is reversible; archived customers keep all orders and history but can't get new orders or measurements until restored. |
+| Customers | Name and gender (male/female) required; phone optional. Never deleted. Archiving sets `archived_at` and is reversible; archived customers keep all orders and history but can't get new orders or measurements until restored (the check locks the customer row, so a simultaneous archive can't slip an order through). The app warns (doesn't block) when another customer has the same name or phone. |
 | Status workflow | Pending → In Progress → Completed → Delivered, one step back allowed, Cancel until Delivered. Delivered and Cancelled are final (enforced by a trigger). |
 | Cross-business safety | Every table has `business_id` + RLS; composite foreign keys make it impossible to link records from another business. |
 

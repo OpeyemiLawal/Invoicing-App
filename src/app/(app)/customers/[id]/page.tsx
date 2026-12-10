@@ -7,6 +7,7 @@ import { listMeasurementProfiles } from "@/lib/data/measurements";
 import { listCustomerOrders } from "@/lib/data/orders";
 import { formatDateOnly, todayInLagos } from "@/lib/dates";
 import { formatDate, formatNaira } from "@/lib/format";
+import { GENDER_LABELS } from "@/lib/validation/customer";
 import { FlashToast } from "@/components/flash-toast";
 import { ArchiveCustomerButton } from "@/components/customers/archive-customer-button";
 import { MeasurementHistory } from "@/components/measurements/measurement-history";
@@ -53,7 +54,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{customer.full_name}</h1>
-          <p className="text-sm text-muted-foreground">Customer since {formatDate(customer.created_at)}</p>
+          <p className="text-sm text-muted-foreground">
+            {GENDER_LABELS[customer.gender]} · Customer since {formatDate(customer.created_at)}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {!archived && (
@@ -72,7 +75,11 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
           <p className="flex items-center gap-2">
             <Phone className="size-4 text-muted-foreground" aria-hidden />
-            <a href={`tel:${customer.phone_digits}`} className="hover:underline">{customer.phone}</a>
+            {customer.phone ? (
+              <a href={`tel:${customer.phone_digits}`} className="hover:underline">{customer.phone}</a>
+            ) : (
+              <span className="text-muted-foreground">No phone number</span>
+            )}
           </p>
           <p className="flex items-center gap-2">
             <Mail className="size-4 text-muted-foreground" aria-hidden />

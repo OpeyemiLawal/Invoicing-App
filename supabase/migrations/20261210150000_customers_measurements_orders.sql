@@ -62,7 +62,8 @@ create table public.customers (
   business_id   uuid not null default public.current_business_id()
                 references public.business_settings (id) on delete restrict,
   full_name     text not null,
-  phone         text not null,
+  gender        text not null,
+  phone         text,
   -- digits only, for duplicate detection and search ("0801 234-5678" -> "08012345678")
   phone_digits  text generated always as (regexp_replace(phone, '\D', '', 'g')) stored,
   email         text,
@@ -75,8 +76,9 @@ create table public.customers (
   constraint customers_business_id_id_key unique (business_id, id),
   constraint customers_full_name_length
     check (char_length(btrim(full_name)) between 1 and 120),
+  constraint customers_gender check (gender in ('male', 'female')),
   constraint customers_phone_format
-    check (char_length(phone) <= 30 and phone ~ '^[+(0-9][0-9 ()-]{5,29}$'),
+    check (phone is null or (char_length(phone) <= 30 and phone ~ '^[+(0-9][0-9 ()-]{5,29}$')),
   constraint customers_email_format
     check (email is null or (char_length(email) <= 254 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$')),
   constraint customers_address_length check (address is null or char_length(address) <= 500),
@@ -84,7 +86,7 @@ create table public.customers (
 );
 
 comment on table public.customers is
-  'Customers of the business. Never deleted: archived_at hides them from active lists and is reversible.';
+  'Customers of the business. Never deleted: archived_at hides them from active lists and is reversible. Phone is optional; gender is required (male/female).';
 
 create index customers_business_name_idx on public.customers (business_id, lower(full_name));
 create index customers_business_phone_idx on public.customers (business_id, phone_digits);
@@ -212,7 +214,8 @@ create table public.measurement_values (
   field_name   text not null,     -- snapshot at the time of measuring
   unit         text not null,     -- snapshot at the time of measuring
   sort_order   integer not null,  -- snapshot, for display order
-  value        numeric(6, 1) not null,
+  -- unconstrained numeric + CHECK: a value with 2+ decimals is rejected, never rounded
+  value        numeric not null,
 
   constraint measurement_values_profile_fk
     foreign key (business_id, profile_id)
@@ -222,6 +225,7 @@ create table public.measurement_values (
     references public.measurement_templates (business_id, id) on delete restrict,
   constraint measurement_values_one_per_field unique (profile_id, template_id),
   constraint measurement_values_value_range check (value > 0 and value < 1000),
+  constraint measurement_values_value_scale check (value = round(value, 1)),
   constraint measurement_values_unit check (unit = 'cm')
 );
 
@@ -249,6 +253,15 @@ create trigger measurement_profiles_immutable
 create trigger measurement_values_immutable
   before update or delete on public.measurement_values
   for each row execute function public.prevent_history_change();
+
+-- Row triggers don't fire on TRUNCATE, so guard that too (admins, service role).
+create trigger measurement_profiles_no_truncate
+  before truncate on public.measurement_profiles
+  for each statement execute function public.prevent_history_change();
+
+create trigger measurement_values_no_truncate
+  before truncate on public.measurement_values
+  for each statement execute function public.prevent_history_change();
 
 -- -----------------------------------------------------------------------------
 -- Document numbering (atomic, per business, per kind, per year)
@@ -359,7 +372,8 @@ create table public.order_items (
   category     text not null,
   description  text,
   quantity     integer not null,
-  unit_price   numeric(14, 2) not null,
+  -- unconstrained numeric + CHECK: a price with 3+ decimals is rejected, never rounded
+  unit_price   numeric not null,
   line_total   numeric(16, 2) generated always as (quantity * unit_price) stored,
   created_at   timestamptz not null default now(),
 
@@ -370,7 +384,8 @@ create table public.order_items (
   constraint order_items_category_length check (char_length(btrim(category)) between 1 and 60),
   constraint order_items_description_length check (description is null or char_length(description) <= 1000),
   constraint order_items_quantity_range check (quantity between 1 and 1000),
-  constraint order_items_unit_price_range check (unit_price >= 0 and unit_price <= 1000000000)
+  constraint order_items_unit_price_range check (unit_price >= 0 and unit_price <= 1000000000),
+  constraint order_items_unit_price_scale check (unit_price = round(unit_price, 2))
 );
 
 comment on table public.order_items is
@@ -482,8 +497,10 @@ declare
   v_count       integer;
   v_inserted    integer;
 begin
+  -- FOR SHARE: a simultaneous archive waits for us, or we see it and stop.
   perform 1 from public.customers c
-  where c.id = p_customer_id and c.business_id = v_business_id and c.archived_at is null;
+  where c.id = p_customer_id and c.business_id = v_business_id and c.archived_at is null
+  for share;
   if not found then
     raise exception 'Customer not found or archived' using errcode = 'P0002';
   end if;
@@ -612,7 +629,7 @@ begin
          btrim(e.value ->> 'category'),
          nullif(btrim(coalesce(e.value ->> 'description', '')), ''),
          (e.value ->> 'quantity')::integer,
-         (e.value ->> 'unit_price')::numeric(14, 2)
+         (e.value ->> 'unit_price')::numeric
   from jsonb_array_elements(p_items) with ordinality as e(value, ordinality);
 end;
 $$;
@@ -649,8 +666,10 @@ begin
     end if;
   end if;
 
+  -- FOR SHARE: a simultaneous archive waits for us, or we see it and stop.
   perform 1 from public.customers c
-  where c.id = p_customer_id and c.business_id = v_business_id and c.archived_at is null;
+  where c.id = p_customer_id and c.business_id = v_business_id and c.archived_at is null
+  for share;
   if not found then
     raise exception 'Customer not found or archived' using errcode = 'P0002';
   end if;
@@ -777,8 +796,8 @@ revoke all on table public.customers, public.measurement_templates, public.measu
 
 -- customers: direct create/edit/archive (RLS-scoped); never delete
 grant select on table public.customers to authenticated;
-grant insert (full_name, phone, email, address, notes) on table public.customers to authenticated;
-grant update (full_name, phone, email, address, notes, archived_at) on table public.customers to authenticated;
+grant insert (full_name, gender, phone, email, address, notes) on table public.customers to authenticated;
+grant update (full_name, gender, phone, email, address, notes, archived_at) on table public.customers to authenticated;
 
 -- measurement fields: add, rename, hide/unhide; never delete
 grant select on table public.measurement_templates to authenticated;
@@ -792,6 +811,7 @@ grant select on table public.measurement_profiles, public.measurement_values,
 
 revoke all on function
   public.lagos_today(),
+  public.format_order_number(integer, integer),
   public.require_business_id(),
   public.assert_profile_for_customer(uuid, uuid, uuid),
   public.seed_default_measurement_templates(uuid),

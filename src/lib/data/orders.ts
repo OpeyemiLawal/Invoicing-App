@@ -26,7 +26,7 @@ export type OrderListRow = {
   total_amount: string;
   item_count: number;
   created_at: string;
-  customer: { id: string; full_name: string; phone: string } | null;
+  customer: { id: string; full_name: string; phone: string | null } | null;
 };
 
 async function attachCustomers<T extends { customer_id: string }>(rows: T[]) {
@@ -131,7 +131,7 @@ export type OrderDetail = {
   total_amount: string;
   item_count: number;
   items: OrderItem[];
-  customer: { id: string; full_name: string; phone: string; email: string | null; archived_at: string | null };
+  customer: { id: string; full_name: string; phone: string | null; email: string | null; archived_at: string | null };
   measurementProfile: MeasurementProfile | null;
 };
 

@@ -5,7 +5,7 @@ import { requireBusiness } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { pageRange } from "@/lib/data/pagination";
-import { phoneDigits } from "@/lib/validation/customer";
+import { escapeLike, phoneDigits } from "@/lib/validation/customer";
 import { uuid } from "@/lib/validation/shared";
 
 export type Customer = Database["public"]["Tables"]["customers"]["Row"];
@@ -60,17 +60,48 @@ export async function listActiveCustomerOptions() {
   return data;
 }
 
-/** Other customers (active or archived) that share this phone number. */
-export async function findCustomersWithPhone(phone: string, excludeId?: string) {
-  const digits = phoneDigits(phone);
-  if (!digits) return [];
+export type DuplicateMatch = {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  archived_at: string | null;
+  sameName: boolean;
+  samePhone: boolean;
+};
+
+/**
+ * Other customers (active or archived) with the same phone number or the same
+ * name (case-insensitive). Used to warn before saving; never blocks.
+ */
+export async function findPossibleDuplicates(
+  input: { fullName: string; phone: string | null },
+  excludeId?: string,
+): Promise<DuplicateMatch[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from("customers")
-    .select("id, full_name, archived_at")
-    .eq("phone_digits", digits)
-    .limit(5);
-  if (excludeId) query = query.neq("id", excludeId);
-  const { data } = await query;
-  return data ?? [];
+  const digits = input.phone ? phoneDigits(input.phone) : "";
+
+  const byPhone = async () => {
+    if (!digits) return [];
+    let q = supabase.from("customers").select("id, full_name, phone, archived_at").eq("phone_digits", digits).limit(5);
+    if (excludeId) q = q.neq("id", excludeId);
+    return (await q).data ?? [];
+  };
+  const byName = async () => {
+    let q = supabase
+      .from("customers")
+      .select("id, full_name, phone, archived_at")
+      .ilike("full_name", escapeLike(input.fullName.trim()))
+      .limit(5);
+    if (excludeId) q = q.neq("id", excludeId);
+    return (await q).data ?? [];
+  };
+
+  const [phoneMatches, nameMatches] = await Promise.all([byPhone(), byName()]);
+  const merged = new Map<string, DuplicateMatch>();
+  for (const c of phoneMatches) merged.set(c.id, { ...c, samePhone: true, sameName: false });
+  for (const c of nameMatches) {
+    const existing = merged.get(c.id);
+    merged.set(c.id, { ...c, samePhone: existing?.samePhone ?? false, sameName: true });
+  }
+  return [...merged.values()];
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { customerSchema, phoneDigits } from "@/lib/validation/customer";
+import { customerSchema, escapeLike, phoneDigits } from "@/lib/validation/customer";
 import { measurementSetSchema, toMeasurementPayload } from "@/lib/validation/measurements";
 import { orderSchema, toOrderItemsPayload } from "@/lib/validation/order";
 
@@ -8,10 +8,27 @@ const CUSTOMER_ID = "0b5c7a1e-1234-4abc-8def-0123456789ab";
 const FIELD_ID = "1b5c7a1e-1234-4abc-8def-0123456789ab";
 
 describe("customerSchema", () => {
-  it("requires name and phone, and nulls empty optionals", () => {
-    const v = customerSchema.parse({ fullName: " Ade ", phone: "0801 234 5678", email: "", address: "", notes: "" });
-    expect(v).toMatchObject({ fullName: "Ade", email: null, address: null, notes: null });
-    expect(customerSchema.safeParse({ fullName: "", phone: "", email: "", address: "", notes: "" }).success).toBe(false);
+  const base = { fullName: " Ade ", gender: "male", phone: "", email: "", address: "", notes: "" };
+
+  it("requires name and gender; phone and other fields are optional", () => {
+    const v = customerSchema.parse(base);
+    expect(v).toMatchObject({ fullName: "Ade", gender: "male", phone: null, email: null, address: null, notes: null });
+    expect(customerSchema.safeParse({ ...base, fullName: "" }).success).toBe(false);
+  });
+
+  it("requires gender to be male or female", () => {
+    expect(customerSchema.safeParse({ ...base, gender: "" }).success).toBe(false);
+    expect(customerSchema.safeParse({ ...base, gender: "other" }).success).toBe(false);
+    expect(customerSchema.safeParse({ ...base, gender: "female" }).success).toBe(true);
+  });
+
+  it("validates a phone number only when one is given", () => {
+    expect(customerSchema.parse({ ...base, phone: " 0801 234 5678 " }).phone).toBe("0801 234 5678");
+    expect(customerSchema.safeParse({ ...base, phone: "call me" }).success).toBe(false);
+  });
+
+  it("escapes LIKE wildcards in names used for duplicate checks", () => {
+    expect(escapeLike("50%_off\\")).toBe("50\\%\\_off\\\\");
   });
 
   it("normalises phone digits for duplicate checks", () => {

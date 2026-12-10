@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(60);
+select plan(67);
 
 -- -----------------------------------------------------------------------------
 -- Fixtures: owners A and B, each with a business
@@ -29,7 +29,7 @@ set local role authenticated;
 
 select pg_temp.act_as('bbbbbbbb-0000-0000-0000-000000000002');
 insert into ids values ('biz_b', public.create_business('Shop B'));
-insert into public.customers (full_name, phone) values ('Bola B', '08030000000');
+insert into public.customers (full_name, gender, phone) values ('Bola B', 'female', '08030000000');
 insert into ids select 'cust_b', id from public.customers where full_name = 'Bola B';
 
 select pg_temp.act_as('aaaaaaaa-0000-0000-0000-000000000001');
@@ -68,11 +68,11 @@ select throws_ok(
 -- Customers
 -- -----------------------------------------------------------------------------
 select lives_ok(
-  $$ insert into public.customers (full_name, phone, email) values ('Ade Ade', '0801 234 5678', 'ade@example.ng') $$,
+  $$ insert into public.customers (full_name, gender, phone, email) values ('Ade Ade', 'male', '0801 234 5678', 'ade@example.ng') $$,
   'Owner can add a customer'
 );
 insert into ids select 'cust_a', id from public.customers where full_name = 'Ade Ade';
-insert into public.customers (full_name, phone) values ('Chi Chi', '08099999999');
+insert into public.customers (full_name, gender, phone) values ('Chi Chi', 'female', '08099999999');
 insert into ids select 'cust_a2', id from public.customers where full_name = 'Chi Chi';
 
 select is(
@@ -87,8 +87,25 @@ select is(
   'Phone digits are stored for duplicate checks'
 );
 
+select lives_ok(
+  $$ insert into public.customers (full_name, gender) values ('No Phone', 'female') $$,
+  'Phone number is optional'
+);
+
 select throws_ok(
-  format($$ insert into public.customers (business_id, full_name, phone) values (%L, 'Sneaky', '08011111111') $$,
+  $$ insert into public.customers (full_name, phone) values ('No Gender', '08022222222') $$,
+  '23502', null,
+  'Gender is required'
+);
+
+select throws_ok(
+  $$ insert into public.customers (full_name, gender) values ('Bad Gender', 'other') $$,
+  '23514', null,
+  'Gender must be male or female'
+);
+
+select throws_ok(
+  format($$ insert into public.customers (business_id, full_name, gender, phone) values (%L, 'Sneaky', 'male', '08011111111') $$,
     (select id from ids where name = 'biz_b')),
   '42501', null,
   'Owner cannot create a customer in another business'
@@ -207,6 +224,19 @@ select throws_ok(
   format($$ delete from public.measurement_profiles where id = %L $$, (select id from ids where name = 'prof_1')),
   '42501', null,
   'History is protected even from the database owner (DELETE)'
+);
+select throws_ok(
+  $$ truncate public.measurement_values $$,
+  '42501', null,
+  'History is protected even from the database owner (TRUNCATE)'
+);
+select throws_ok(
+  format($$ insert into public.measurement_values (business_id, profile_id, template_id, field_name, unit, sort_order, value)
+            values (%L, %L, %L, 'Chest', 'cm', 10, 99.55) $$,
+    (select id from ids where name = 'biz_a'), (select id from ids where name = 'prof_1'),
+    (select id from ids where name = 'tpl_waist')),
+  '23514', null,
+  'A measurement with 2 decimals is rejected by the column itself, not rounded'
 );
 set local role authenticated;
 select pg_temp.act_as('aaaaaaaa-0000-0000-0000-000000000001');
@@ -494,6 +524,25 @@ select is(
   public.format_order_number(2026, 12345),
   'ORD-2026-12345',
   'Order numbers past 9,999 are not truncated'
+);
+
+select throws_ok(
+  format($$ insert into public.order_items (business_id, order_id, position, category, quantity, unit_price)
+            values (%L, %L, 99, 'Direct', 1, 10.555) $$,
+    (select id from ids where name = 'biz_a'), (select id from ids where name = 'order_2')),
+  '23514', null,
+  'A price with 3 decimals is rejected by the column itself (any write path), not rounded'
+);
+
+select is_empty(
+  $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname in ('lagos_today', 'require_business_id', 'seed_default_measurement_templates',
+         'handle_new_business', 'prevent_history_change', 'next_document_number', 'format_order_number',
+         'is_valid_order_transition', 'orders_status_guard', 'assert_profile_for_customer',
+         'replace_order_items', 'create_measurement_profile', 'create_order', 'update_order', 'set_order_status')
+       and has_function_privilege('anon', p.oid, 'execute') $$,
+  'Signed-out visitors cannot execute any Milestone 2 function'
 );
 
 select results_eq(

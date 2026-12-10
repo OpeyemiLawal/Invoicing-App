@@ -104,7 +104,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                       {c.full_name}
                     </Link>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">{c.phone}</TableCell>
+                  <TableCell className="whitespace-nowrap">{c.phone ?? <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="hidden text-muted-foreground md:table-cell">{c.email ?? "—"}</TableCell>
                   <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                     {formatDate(c.created_at)}

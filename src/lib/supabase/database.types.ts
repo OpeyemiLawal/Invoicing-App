@@ -73,8 +73,9 @@ export type Database = {
           id: string;
           business_id: string;
           full_name: string;
-          phone: string;
-          phone_digits: string;
+          gender: "male" | "female";
+          phone: string | null;
+          phone_digits: string | null;
           email: string | null;
           address: string | null;
           notes: string | null;
@@ -84,14 +85,16 @@ export type Database = {
         };
         Insert: {
           full_name: string;
-          phone: string;
+          gender: "male" | "female";
+          phone?: string | null;
           email?: string | null;
           address?: string | null;
           notes?: string | null;
         };
         Update: {
           full_name?: string;
-          phone?: string;
+          gender?: "male" | "female";
+          phone?: string | null;
           email?: string | null;
           address?: string | null;
           notes?: string | null;

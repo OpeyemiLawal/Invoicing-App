@@ -2,7 +2,7 @@ import { Ruler } from "lucide-react";
 
 import type { MeasurementProfile } from "@/lib/data/measurements";
 import { formatDateOnly } from "@/lib/dates";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatMeasurement } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 
 /** One measurement set: values in a compact grid. */
@@ -13,7 +13,7 @@ export function MeasurementValues({ profile }: { profile: MeasurementProfile }) 
         <div key={v.template_id} className="flex items-baseline justify-between gap-2 border-b border-dashed pb-1">
           <dt className="truncate text-sm text-muted-foreground">{v.field_name}</dt>
           <dd className="text-sm font-medium tabular-nums">
-            {v.value} <span className="text-xs font-normal text-muted-foreground">{v.unit}</span>
+            {formatMeasurement(v.value)} <span className="text-xs font-normal text-muted-foreground">{v.unit}</span>
           </dd>
         </div>
       ))}

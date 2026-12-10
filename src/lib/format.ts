@@ -61,3 +61,15 @@ export function formatNaira(amount: string | number) {
   if (!Number.isFinite(amount)) throw new RangeError(`Invalid amount: ${String(amount)}`);
   return nairaFormatter.format(amount);
 }
+
+/**
+ * Measurement values always show one decimal place ("86" -> "86.0").
+ * String-based, so no floating-point rounding is involved.
+ */
+export function formatMeasurement(value: string) {
+  const v = value.trim();
+  if (/^\d+$/.test(v)) return `${v}.0`;
+  if (/^\d+\.\d$/.test(v)) return v;
+  if (/^\d+\.\d0+$/.test(v)) return v.replace(/0+$/, "");
+  return v;
+}

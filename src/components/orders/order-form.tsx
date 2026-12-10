@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 
-export type CustomerOption = { id: string; full_name: string; phone: string };
+export type CustomerOption = { id: string; full_name: string; phone: string | null };
 export type MeasurementOption = { id: string; measured_on: string; notes: string | null; valueCount: number };
 
 const EMPTY_ITEM = { category: "", description: "", quantity: "1", unitPrice: "" };
@@ -128,7 +128,8 @@ export function OrderForm({
           <div className="grid gap-1">
             <span className="text-sm font-medium">Customer</span>
             <p className="text-sm">
-              {fixedCustomer.full_name} <span className="text-muted-foreground">· {fixedCustomer.phone}</span>
+              {fixedCustomer.full_name}
+              {fixedCustomer.phone && <span className="text-muted-foreground"> · {fixedCustomer.phone}</span>}
             </p>
           </div>
         ) : (
@@ -141,7 +142,8 @@ export function OrderForm({
                 <option value="">Choose a customer…</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.full_name} · {c.phone}
+                    {c.full_name}
+                    {c.phone ? ` · ${c.phone}` : ""}
                   </option>
                 ))}
               </NativeSelect>
