@@ -20,7 +20,7 @@ export default async function DashboardPage() {
   ].filter(Boolean) as string[];
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Dashboard" description={`Welcome back to ${settings.business_name}.`} />
 
       {missing.length > 0 && (

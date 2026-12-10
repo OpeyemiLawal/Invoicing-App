@@ -49,7 +49,15 @@ export function formatDateTime(value: string | Date) {
  * with JavaScript floats. Accepts the string Postgres returns for numeric.
  */
 export function formatNaira(amount: string | number) {
-  const value = typeof amount === "string" ? Number(amount) : amount;
-  if (!Number.isFinite(value)) throw new RangeError(`Invalid amount: ${String(amount)}`);
-  return nairaFormatter.format(value);
+  if (typeof amount === "string") {
+    // Exact path for Postgres numeric strings: format the whole naira part as a
+    // BigInt so large amounts never lose precision.
+    const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(amount.trim());
+    if (!m) throw new RangeError(`Invalid amount: ${amount}`);
+    const [, sign, whole, frac = ""] = m;
+    const grouped = BigInt(whole).toLocaleString("en-NG");
+    return `${sign}₦${grouped}.${frac.padEnd(2, "0")}`;
+  }
+  if (!Number.isFinite(amount)) throw new RangeError(`Invalid amount: ${String(amount)}`);
+  return nairaFormatter.format(amount);
 }

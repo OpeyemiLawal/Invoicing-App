@@ -78,6 +78,7 @@ First sign-in: you'll be asked for your business name once (`/setup`), then land
 |---|---|
 | `20261210120000_foundation.sql` | `business_settings`, `profiles`, `set_updated_at()`, `handle_new_user()` trigger, `current_business_id()`, `create_business()`, privileges, RLS policies |
 | `20261210120100_storage_business_assets.sql` | Private `business-assets` bucket (PNG/JPEG/WebP, 2 MB) + storage policies |
+| `20261210150000_customers_measurements_orders.sql` | **Milestone 2:** `customers`, `measurement_templates`, `measurement_profiles`, `measurement_values`, `orders`, `order_items`, `document_counters`, view `orders_with_totals`, write functions, RLS |
 
 **Scoping model:** every business table has a `business_id`. `business_settings.id` is the business id. A user's business is found through `profiles.business_id` by `current_business_id()`, which every RLS policy uses. Staff accounts later = more profiles on the same business, no data migration.
 
@@ -86,6 +87,20 @@ First sign-in: you'll be asked for your business name once (`/setup`), then land
 - Owners cannot insert or delete businesses directly, change a business id, or move their profile to another business (column-level grants).
 - A business is created only through `create_business()`, once per user, in one transaction.
 - Logos live in `<business_id>/…` in a private bucket. Policies allow access only to your own folder. The app shows logos through 1-hour signed links. Uploads are checked by their actual bytes, so a renamed file is rejected, and SVG is not allowed.
+
+### Milestone 2 data rules
+
+| Rule | How the database enforces it |
+|---|---|
+| Measurement history is permanent | `measurement_profiles` / `measurement_values` have triggers that block every UPDATE and DELETE (even by the database owner). "Editing" records a new dated set. |
+| Renaming/hiding a field never changes history | Each value stores a snapshot of the field name and unit. Fields are hidden (`archived_at`), never deleted. |
+| Orders keep their measurement set | `orders.measurement_profile_id` never changes automatically; a composite foreign key requires the set to belong to the order's customer. |
+| Order numbers | `ORD-YYYY-NNNN`, issued by `create_order()` from a row-locked counter per business and year (restarts every 1 January, Lagos time). Unique constraints on `(business_id, order_number)` and `(business_id, order_year, order_seq)`. A repeated submit with the same request id returns the first order. |
+| Exact totals | `order_items.line_total` = `quantity × unit_price` (generated `numeric` column); order totals come from the `orders_with_totals` view. Prices with more than 2 decimals are rejected, not rounded. |
+| Dates | `order_date` and `expected_delivery_date` are `date` (no time zone). |
+| Customers | Never deleted. Archiving sets `archived_at` and is reversible; archived customers keep all orders and history but can't get new orders or measurements until restored. |
+| Status workflow | Pending → In Progress → Completed → Delivered, one step back allowed, Cancel until Delivered. Delivered and Cancelled are final (enforced by a trigger). |
+| Cross-business safety | Every table has `business_id` + RLS; composite foreign keys make it impossible to link records from another business. |
 
 After changing the schema, regenerate types with `pnpm db:types`.
 

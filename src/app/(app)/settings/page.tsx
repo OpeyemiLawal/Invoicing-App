@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const logoUrl = await getLogoUrl(settings.logo_path);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <PageHeader
         title="Settings"
         description="Your business details. They fill in automatically on new invoices and receipts."
