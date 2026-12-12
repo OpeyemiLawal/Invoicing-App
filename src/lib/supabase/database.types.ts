@@ -154,7 +154,7 @@ export type Database = {
           id: string;
           business_id: string;
           full_name: string;
-          gender: "male" | "female";
+          gender: "male" | "female" | null;
           phone: string | null;
           phone_digits: string | null;
           email: string | null;

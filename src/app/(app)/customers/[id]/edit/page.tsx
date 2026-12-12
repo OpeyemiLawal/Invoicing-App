@@ -21,7 +21,7 @@ export default async function EditCustomerPage({ params }: PageProps<"/customers
             cancelHref={`/customers/${customer.id}`}
             defaultValues={{
               fullName: customer.full_name,
-              gender: customer.gender,
+              gender: customer.gender ?? "",
               phone: customer.phone ?? "",
               email: customer.email ?? "",
               address: customer.address ?? "",

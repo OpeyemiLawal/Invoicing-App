@@ -64,7 +64,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         <div className="space-y-1">
           <h1 className="type-display text-[2.5rem] sm:text-5xl">{customer.full_name}</h1>
           <p className="text-sm text-muted-foreground">
-            {GENDER_LABELS[customer.gender]} · Customer since {formatDate(customer.created_at)}
+            {customer.gender ? (
+              GENDER_LABELS[customer.gender]
+            ) : (
+              <Link href={`/customers/${customer.id}/edit`} className="text-brand underline-offset-4 hover:underline">
+                Gender not set
+              </Link>
+            )}{" "}
+            · Customer since {formatDate(customer.created_at)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
