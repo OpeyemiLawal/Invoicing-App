@@ -2,10 +2,16 @@ import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 
 import { formatDateOnly } from "@/lib/dates";
 import { formatDateTime, formatNaira } from "@/lib/format";
-import { isZeroAmount } from "@/lib/money";
+import { isZeroAmount, percentCollected } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/invoices/status";
 import type { BusinessSnapshot, CustomerSnapshot, PaymentMethod, PaymentStatus } from "@/lib/supabase/database.types";
 import { C, s } from "@/lib/pdf/styles";
+import { PdfTape, PdfTapeEdge, PdfWatermark } from "@/lib/pdf/tape";
+
+/** A4 is 595.28pt wide; the page has 44pt side margins. */
+const A4_WIDTH = 595.28;
+const A4_CONTENT = A4_WIDTH - 88;
+const A4_HEIGHT = 841.89;
 
 export type InvoicePdfData = {
   status: "draft" | "issued" | "void";
@@ -57,11 +63,15 @@ export function CustomerBlock({ label, customer }: { label: string; customer: Cu
 
 export function InvoiceDocument({ d }: { d: InvoicePdfData }) {
   const title = d.invoiceNumber ? `Invoice ${d.invoiceNumber}` : "Draft invoice";
+  const issued = d.status === "issued";
+  const statusColor = d.paymentStatus === "paid" ? C.success : d.paymentStatus === "overdue" ? C.danger : C.ink;
   return (
-    <Document title={title} author={d.business.name} creator="Tailor Manager">
+    <Document title={title} author={d.business.name} creator="Body Amor">
       <Page size="A4" style={s.page}>
-        {d.status !== "issued" ? (
-          <Text style={[s.stamp, { color: d.status === "void" ? C.danger : C.muted }]} fixed>
+        <PdfTapeEdge width={A4_WIDTH} />
+        <PdfWatermark pageWidth={A4_WIDTH} pageHeight={A4_HEIGHT} fontSize={120} />
+        {!issued ? (
+          <Text style={[s.stamp, { color: d.status === "void" ? C.danger : C.muted, top: 210, left: 70 }]} fixed>
             {d.status === "void" ? "VOID" : "DRAFT"}
           </Text>
         ) : null}
@@ -69,24 +79,16 @@ export function InvoiceDocument({ d }: { d: InvoicePdfData }) {
         <View style={s.header}>
           <BusinessHeader business={d.business} logo={d.logo} />
           <View style={{ alignItems: "flex-end" }}>
-            <Text style={s.docTitle}>INVOICE</Text>
-            <Text style={s.docNumber}>{d.invoiceNumber ?? "Draft – not yet issued"}</Text>
+            <Text style={s.docTitle}>Invoice</Text>
+            <Text style={s.docNumber}>{d.invoiceNumber ?? "Draft, not yet issued"}</Text>
             <View style={s.metaRow}>
-              <Text style={s.muted}>Date:</Text>
+              <Text style={s.muted}>Issued</Text>
               <Text>{formatDateOnly(d.issueDate)}</Text>
             </View>
             {d.dueDate ? (
               <View style={s.metaRow}>
-                <Text style={s.muted}>Due:</Text>
+                <Text style={s.muted}>Due</Text>
                 <Text>{formatDateOnly(d.dueDate)}</Text>
-              </View>
-            ) : null}
-            {d.status === "issued" ? (
-              <View style={s.metaRow}>
-                <Text style={s.muted}>Status:</Text>
-                <Text style={[s.bold, { color: d.paymentStatus === "paid" ? C.success : d.paymentStatus === "overdue" ? C.danger : C.text }]}>
-                  {PAYMENT_STATUS_LABELS[d.paymentStatus]}
-                </Text>
               </View>
             ) : null}
           </View>
@@ -99,23 +101,32 @@ export function InvoiceDocument({ d }: { d: InvoicePdfData }) {
           </View>
         ) : null}
 
-        <View style={s.section}>
+        <View style={[s.section, { alignItems: "flex-end" }]}>
           <CustomerBlock label="Bill to" customer={d.customer} />
+          <View style={{ alignItems: "flex-end" }}>
+            <Text style={s.label}>{issued ? (isZeroAmount(d.balanceDue) ? "Paid in full" : "Balance due") : "Total"}</Text>
+            <Text style={[s.display, { fontSize: 30 }]}>
+              {formatNaira(issued && !isZeroAmount(d.balanceDue) ? d.balanceDue : d.total)}
+            </Text>
+            {issued ? (
+              <Text style={[s.bold, { color: statusColor, marginTop: 4 }]}>{PAYMENT_STATUS_LABELS[d.paymentStatus]}</Text>
+            ) : null}
+          </View>
         </View>
 
         <View style={s.table}>
           <View style={s.th} fixed>
-            <Text style={[s.colDesc, s.bold]}>Item</Text>
-            <Text style={[s.colQty, s.bold]}>Qty</Text>
-            <Text style={[s.colPrice, s.bold]}>Unit price</Text>
-            <Text style={[s.colTotal, s.bold]}>Amount</Text>
+            <Text style={[s.colDesc, s.thText]}>Item</Text>
+            <Text style={[s.colQty, s.thText]}>Qty</Text>
+            <Text style={[s.colPrice, s.thText]}>Unit price</Text>
+            <Text style={[s.colTotal, s.thText]}>Amount</Text>
           </View>
           {d.items.map((item, i) => (
             <View key={i} style={s.tr} wrap={false}>
               <Text style={s.colDesc}>{item.description}</Text>
               <Text style={s.colQty}>{item.quantity}</Text>
               <Text style={s.colPrice}>{formatNaira(item.unit_price)}</Text>
-              <Text style={s.colTotal}>{formatNaira(item.line_total)}</Text>
+              <Text style={[s.colTotal, s.bold]}>{formatNaira(item.line_total)}</Text>
             </View>
           ))}
         </View>
@@ -135,7 +146,7 @@ export function InvoiceDocument({ d }: { d: InvoicePdfData }) {
             <Text style={s.bold}>Total</Text>
             <Text style={s.bold}>{formatNaira(d.total)}</Text>
           </View>
-          {d.status === "issued" ? (
+          {issued ? (
             <>
               <View style={s.totalRow}>
                 <Text style={s.muted}>Amount paid</Text>
@@ -143,36 +154,48 @@ export function InvoiceDocument({ d }: { d: InvoicePdfData }) {
               </View>
               <View style={s.totalRow}>
                 <Text style={s.bold}>Balance due</Text>
-                <Text style={s.bold}>{formatNaira(d.balanceDue)}</Text>
+                <Text style={[s.bold, { color: C.ink }]}>{formatNaira(d.balanceDue)}</Text>
               </View>
             </>
           ) : null}
         </View>
 
-        {d.status === "issued" && d.payments.length ? (
-          <View style={{ marginTop: 18 }} wrap={false}>
+        {issued && !isZeroAmount(d.total) ? (
+          <View style={{ marginTop: 22 }} wrap={false}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
+              <Text style={s.label}>Paid so far</Text>
+              <Text style={s.label}>
+                {formatNaira(d.amountPaid)} of {formatNaira(d.total)}
+              </Text>
+            </View>
+            <PdfTape width={A4_CONTENT} percent={percentCollected(d.amountPaid, d.total)} />
+          </View>
+        ) : null}
+
+        {issued && d.payments.length ? (
+          <View style={{ marginTop: 20 }} wrap={false}>
             <Text style={s.label}>Payments received</Text>
             {d.payments.map((p) => (
-              <View key={p.payment_number} style={[s.totalRow, { borderBottomWidth: 1, borderColor: C.border }]}>
+              <View key={p.payment_number} style={[s.totalRow, { borderBottomWidth: 0.75, borderColor: C.border, paddingVertical: 5 }]}>
                 <Text style={p.is_reversed ? s.muted : undefined}>
-                  {p.payment_number} · {formatDateTime(p.paid_at)} · {PAYMENT_METHOD_LABELS[p.method]}
-                  {p.is_reversed ? " · REVERSED (not counted)" : ""}
+                  {p.payment_number}, {formatDateTime(p.paid_at)}, {PAYMENT_METHOD_LABELS[p.method]}
+                  {p.is_reversed ? " (reversed, not counted)" : ""}
                 </Text>
-                <Text style={p.is_reversed ? s.muted : undefined}>{formatNaira(p.amount)}</Text>
+                <Text style={p.is_reversed ? [s.muted, { textDecoration: "line-through" }] : s.bold}>{formatNaira(p.amount)}</Text>
               </View>
             ))}
           </View>
         ) : null}
 
         {d.notes ? (
-          <View style={{ marginTop: 18 }}>
+          <View style={{ marginTop: 20 }}>
             <Text style={s.label}>Notes</Text>
             <Text>{d.notes}</Text>
           </View>
         ) : null}
 
         <View style={s.footer}>
-          {d.business.invoice_footer ? <Text style={{ color: C.text }}>{d.business.invoice_footer}</Text> : null}
+          {d.business.invoice_footer ? <Text style={{ color: C.text, fontSize: 9.5 }}>{d.business.invoice_footer}</Text> : null}
           <Text style={{ marginTop: 4 }}>Amounts in Nigerian Naira (₦). Generated {formatDateTime(d.generatedAt)}.</Text>
         </View>
       </Page>

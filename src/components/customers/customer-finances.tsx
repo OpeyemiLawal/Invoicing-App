@@ -4,6 +4,8 @@ import { FileText, Plus, Wallet } from "lucide-react";
 import { formatDateOnly } from "@/lib/dates";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS } from "@/lib/invoices/status";
+import { isZeroAmount, percentCollected } from "@/lib/money";
+import { TapeMeasure } from "@/components/tape-measure";
 import type { InvoiceListRow } from "@/lib/data/invoices";
 import type { PaymentListRow } from "@/lib/data/payments";
 import { InvoiceStatusBadge, ReversedBadge } from "@/components/invoices/invoice-status-badge";
@@ -51,6 +53,15 @@ export function CustomerFinances({
             </Button>
           )}
         </CardHeader>
+        {!isZeroAmount(balance.total_invoiced) && (
+          <CardContent>
+            <TapeMeasure
+              size="sm"
+              percent={percentCollected(balance.total_paid, balance.total_invoiced)}
+              label={`${formatNaira(balance.total_paid)} of ${formatNaira(balance.total_invoiced)} paid`}
+            />
+          </CardContent>
+        )}
         <CardContent className="px-0">
           {invoices.length === 0 ? (
             <p className="px-6 text-sm text-muted-foreground">No invoices yet.</p>

@@ -3,24 +3,21 @@ import type { Metadata } from "next";
 
 import { requireOwner } from "@/lib/auth/dal";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Choose a new password" };
 
 export default function ResetPasswordPage() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">Choose a new password</CardTitle>
-        <CardDescription>You&apos;ll stay signed in after saving it.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Suspense fallback={<Skeleton className="h-40" />}>
-          <AuthorizedForm />
-        </Suspense>
-      </CardContent>
-    </Card>
+    <div className="grid gap-8">
+      <div className="grid gap-2">
+        <h1 className="type-display text-5xl">Choose a new password</h1>
+        <p className="text-muted-foreground">You&apos;ll stay signed in after saving it.</p>
+      </div>
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <AuthorizedForm />
+      </Suspense>
+    </div>
   );
 }
 

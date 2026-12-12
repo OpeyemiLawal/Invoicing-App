@@ -33,7 +33,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
   const params = await searchParams;
   const q = sanitizeSearch(params.q);
   const rawStatus = firstParam(params.status);
-  const status: OrderStatus | "" | "open" = rawStatus === "open" || isOrderStatus(rawStatus) ? rawStatus : "";
+  const status: OrderStatus | "" | "open" | "active" =
+    rawStatus === "open" || rawStatus === "active" || isOrderStatus(rawStatus) ? rawStatus : "";
   const rawDue = firstParam(params.due);
   const due = (DUE_FILTERS.some((d) => d.value === rawDue) ? rawDue : "") as OrderDueFilter;
 
@@ -74,7 +75,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
               className={cn(
                 "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                 due === d.value ? "bg-card shadow-xs" : "text-muted-foreground hover:text-foreground",
-                d.value === "overdue" && due !== d.value && "text-destructive/80",
+                d.value === "overdue" && due !== d.value && "text-red-700",
               )}
             >
               {d.label}
@@ -86,6 +87,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
           {!due && (
             <NativeSelect name="status" defaultValue={status} aria-label="Filter by status" className="sm:w-44">
               <option value="">Any status</option>
+              <option value="active">Active (pending or in progress)</option>
               <option value="open">Open (not delivered)</option>
               {ORDER_STATUSES.map((s) => (
                 <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>

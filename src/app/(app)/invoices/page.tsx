@@ -6,8 +6,13 @@ import { listInvoices } from "@/lib/data/invoices";
 import { firstParam, parsePage, sanitizeSearch } from "@/lib/data/pagination";
 import { formatDateOnly } from "@/lib/dates";
 import { formatNaira } from "@/lib/format";
-import { INVOICE_FILTERS, PAYMENT_STATUS_LABELS, isPaymentStatus } from "@/lib/invoices/status";
-import type { PaymentStatus } from "@/lib/supabase/database.types";
+import {
+  INVOICE_FILTERS,
+  OUTSTANDING_LABEL,
+  PAYMENT_STATUS_LABELS,
+  isInvoiceFilter,
+  type InvoiceFilter,
+} from "@/lib/invoices/status";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { ListSearch } from "@/components/list-search";
@@ -27,11 +32,11 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const params = await searchParams;
   const q = sanitizeSearch(params.q);
   const raw = firstParam(params.status);
-  const status: PaymentStatus | "" = isPaymentStatus(raw) ? raw : "";
+  const status: InvoiceFilter | "" = isInvoiceFilter(raw) ? raw : "";
   const { invoices, total, page } = await listInvoices({ q, status, page: parsePage(params.page) });
   const filtered = Boolean(q || status);
 
-  const tabHref = (value: PaymentStatus | "") => {
+  const tabHref = (value: InvoiceFilter | "") => {
     const search = new URLSearchParams();
     if (q) search.set("q", q);
     if (value) search.set("status", value);
@@ -57,7 +62,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
 
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit">
-          {(["", ...INVOICE_FILTERS] as (PaymentStatus | "")[]).map((value) => (
+          {(["", "outstanding", ...INVOICE_FILTERS] as (InvoiceFilter | "")[]).map((value) => (
             <Link
               key={value || "all"}
               href={tabHref(value)}
@@ -65,22 +70,29 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
               className={cn(
                 "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                 status === value ? "bg-card shadow-xs" : "text-muted-foreground hover:text-foreground",
-                value === "overdue" && status !== value && "text-destructive/80",
+                value === "overdue" && status !== value && "text-red-700",
               )}
             >
-              {value ? PAYMENT_STATUS_LABELS[value] : "All"}
+              {value === "outstanding" ? OUTSTANDING_LABEL : value ? PAYMENT_STATUS_LABELS[value] : "All"}
             </Link>
           ))}
         </div>
-        <ListSearch action="/invoices" q={q} placeholder="Invoice number, customer name or phone" hidden={{ status }} />
+        {status === "outstanding" && (
+          <p className="text-sm text-muted-foreground">
+            Overdue invoices are listed first. Open an invoice to record a payment against it.
+          </p>
+        )}
+        <ListSearch action="/invoices" q={q} placeholder="Invoice or order number, customer name or phone" hidden={{ status }} />
       </div>
 
       {invoices.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title={filtered ? "No invoices match" : "No invoices yet"}
+          title={status === "outstanding" && !q ? "Nothing to collect" : filtered ? "No invoices match" : "No invoices yet"}
           description={
-            filtered
+            status === "outstanding" && !q
+              ? "Every issued invoice is fully paid."
+              : filtered
               ? "Try another search or filter."
               : "Create an invoice from an order, or start one from scratch."
           }

@@ -2,6 +2,9 @@ import "server-only";
 
 import { requireBusiness } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { pageRange } from "@/lib/data/pagination";
+import { filterByMeasured, latestByCustomer, type MeasuredFilter, type ProfileSummary } from "@/lib/measurements/overview";
+import { escapeLike, phoneDigits } from "@/lib/validation/customer";
 
 export type MeasurementField = {
   id: string;
@@ -76,4 +79,96 @@ export async function getMeasurementProfile(id: string): Promise<MeasurementProf
     .maybeSingle();
   if (error) throw new Error("Could not load measurements. Please try again.");
   return data ? sortValues(data as unknown as MeasurementProfile) : null;
+}
+
+// -----------------------------------------------------------------------------
+// Measurements overview (/measurements): every active customer with their
+// latest measurement set. Reads only; RLS limits everything to this business.
+// -----------------------------------------------------------------------------
+
+/** Supabase returns at most 1,000 rows per request, so long lists are read in batches. */
+const BATCH = 1000;
+
+async function readAll<T>(fetchBatch: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const rows: T[] = [];
+  for (let from = 0; ; from += BATCH) {
+    const { data, error } = await fetchBatch(from, from + BATCH - 1);
+    if (error) throw new Error("Could not load measurements. Please try again.");
+    rows.push(...(data ?? []));
+    if (!data || data.length < BATCH) return rows;
+  }
+}
+
+export type MeasurementOverviewRow = {
+  customer: { id: string; full_name: string; phone: string | null };
+  latest: { id: string; measured_on: string; unit: string; values: MeasurementValue[]; setCount: number } | null;
+};
+
+export async function listMeasurementOverview(opts: { q: string; filter: MeasuredFilter; page: number }) {
+  await requireBusiness();
+  const supabase = await createClient();
+
+  const customers = await readAll<{ id: string; full_name: string; phone: string | null }>((from, to) => {
+    let query = supabase
+      .from("customers")
+      .select("id, full_name, phone")
+      .is("archived_at", null)
+      .order("full_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (opts.q) {
+      const digits = phoneDigits(opts.q);
+      query =
+        digits.length >= 3
+          ? query.or(`full_name.ilike.%${escapeLike(opts.q)}%,phone_digits.like.%${digits}%`)
+          : query.ilike("full_name", `%${escapeLike(opts.q)}%`);
+    }
+    return query;
+  });
+
+  const profiles = await readAll<ProfileSummary>((from, to) =>
+    supabase
+      .from("measurement_profiles")
+      .select("id, customer_id, measured_on, created_at")
+      .order("measured_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+
+  const latest = latestByCustomer(profiles);
+  const setCounts = new Map<string, number>();
+  for (const p of profiles) setCounts.set(p.customer_id, (setCounts.get(p.customer_id) ?? 0) + 1);
+
+  const matching = filterByMeasured(customers, latest, opts.filter);
+  const { from, to, page } = pageRange(opts.page);
+  const pageCustomers = matching.slice(from, to + 1);
+
+  // Values only for the latest sets shown on this page (at most 20)
+  const ids = pageCustomers.map((c) => latest.get(c.id)?.id).filter((id): id is string => Boolean(id));
+  const details = new Map<string, MeasurementProfile>();
+  if (ids.length) {
+    const { data, error } = await supabase.from("measurement_profiles").select(PROFILE_SELECT).in("id", ids);
+    if (error) throw new Error("Could not load measurements. Please try again.");
+    for (const p of data as unknown as MeasurementProfile[]) details.set(p.id, sortValues(p));
+  }
+
+  const rows: MeasurementOverviewRow[] = pageCustomers.map((customer) => {
+    const summary = latest.get(customer.id);
+    const profile = summary ? details.get(summary.id) : undefined;
+    return {
+      customer,
+      latest: profile
+        ? {
+            id: profile.id,
+            measured_on: profile.measured_on,
+            unit: profile.unit,
+            values: profile.values,
+            setCount: setCounts.get(customer.id) ?? 1,
+          }
+        : null,
+    };
+  });
+
+  return { rows, total: matching.length, page, measuredCount: customers.filter((c) => latest.has(c.id)).length };
 }

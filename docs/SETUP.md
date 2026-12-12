@@ -65,12 +65,41 @@ First sign-in: you'll be asked for your business name once (`/setup`), then land
 |---|---|
 | `pnpm typecheck` | TypeScript |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Unit tests (formatting, validation, redirect safety, logo checks) |
+| `pnpm test` | Unit tests (money, dates, validation, filters, redirect safety, security headers, logos) |
 | `pnpm build` | Production build |
 | `pnpm check` | All of the above |
-| `pnpm db:start` then `pnpm db:test` | **Access-boundary tests** (pgTAP) against a local Supabase in Docker |
+| `pnpm db:start` then `pnpm db:test` | **Database tests** (pgTAP) against a local Supabase in Docker |
+| `pnpm test:e2e` | **End-to-end tests** in a real browser against the local Supabase (below) |
 
-`pnpm db:test` creates two owners (A and B) and proves A cannot read, change or upload into B's data, and that signed-out visitors see nothing. It runs in a transaction and never touches your hosted project. Stop the local stack afterwards with `pnpm exec supabase stop`.
+### Database tests (`supabase/tests/database`)
+
+| File | Covers |
+|---|---|
+| `01_access_boundaries` | Owner A can't read, change or upload into owner B's business; signed-out visitors see nothing |
+| `02_customers_measurements_orders` | Measurement history, order numbering, totals, status rules |
+| `03_invoices_payments_receipts` | Invoice maths, payments, one receipt per payment, overpayment, reversals, immutability |
+| `04_dashboard` | Every dashboard number, and that one business never sees another's |
+| `05_security_review` | RLS on every table, no access for signed-out visitors, only the expected functions callable, private storage |
+
+They run in a transaction and never touch your hosted project. Stop the local stack afterwards with `pnpm exec supabase stop`.
+
+### End-to-end tests (`e2e/`)
+
+They run the README §10 workflow (customer → measurements → order → invoice → ₦40,000 + ₦30,000 + final payment → receipts and PDFs → delivery → another owner is blocked), then accessibility (axe, WCAG 2.1 AA), phone/tablet/desktop layout and keyboard checks.
+
+They only run against the **local** Supabase stack: they refuse any other address.
+
+```bash
+pnpm db:start                          # Docker Desktop must be running
+pnpm exec supabase status              # shows the local URL and keys
+cp .env.e2e.example .env.e2e           # fill in: API URL, Publishable key, Secret key (local ones)
+pnpm exec playwright install chromium  # first time only
+pnpm test:e2e                          # starts its own app server on port 3100
+```
+
+- Each run creates two new throwaway owners in the local stack.
+- To test a production build instead: `pnpm build` with the same local `NEXT_PUBLIC_*` values, then `E2E_SERVER=start pnpm test:e2e`.
+- Report: `pnpm exec playwright show-report e2e/report`.
 
 ## 7. Database (Milestone 1)
 
@@ -120,6 +149,15 @@ First sign-in: you'll be asked for your business name once (`/setup`), then land
 
 Invoices and receipts are rendered on the server (`/invoices/[id]/pdf`, `/receipts/[id]/pdf`) with `@react-pdf/renderer`, using **Noto Sans** (`src/assets/fonts`, SIL Open Font License) because the UI font has no ₦ glyph. Logos are embedded from the document's snapshot path; WebP logos are converted to PNG with `sharp`. Sharing uses the device share sheet with the PDF attached where supported; otherwise WhatsApp opens with a prepared message and the PDF must be attached manually.
 
+### Milestone 4: dashboard and production readiness
+
+- **Dashboard** numbers come from one read-only database function, `dashboard_summary()`. It runs with the signed-in user's own permissions (SECURITY INVOKER), so the normal access rules apply, and it also filters by the caller's business. Money is returned as exact text.
+- **Upcoming deliveries** = orders not yet delivered or cancelled that are overdue or due within 7 days (the same rule as the Orders page filters).
+- **Record payment** (quick action) opens the invoices that still have money to collect, overdue first: a payment always belongs to an invoice.
+- **Recent activity** is built from the latest orders, invoices and payments. There is no separate activity log.
+- **Integrity audit**: `supabase/audits/financial_integrity_audit.sql`, read-only. How to run it: `docs/DEPLOYMENT.md` §9.
+- **Security headers and CSP**: `src/lib/security-headers.ts`, listed in `docs/DEPLOYMENT.md`.
+
 ### Before using the financial features for real
 
 Run the real Supabase database tests (Docker Desktop must be running):
@@ -132,6 +170,8 @@ pnpm exec supabase stop
 
 After changing the schema, regenerate types with `pnpm db:types`.
 
+Going live: follow `docs/DEPLOYMENT.md`.
+
 ## 8. Technical decisions
 
 | Decision | Reason |
@@ -141,5 +181,7 @@ After changing the schema, regenerate types with `pnpm db:types`.
 | Cache Components kept on (Next.js default) | Pages that read the session sit behind `<Suspense>`, so nothing private is ever prerendered |
 | Geist font from the `geist` npm package | Self-hosted, so builds don't depend on Google Fonts |
 | shadcn/ui components added by hand in `src/components/ui` | Same code shadcn/ui generates (Radix-based); `components.json` is set up so `pnpm dlx shadcn add <name>` works later |
-| No browser Supabase client yet | Milestone 1 does all reads and writes on the server; it's added when a feature needs it |
+| No browser Supabase client | All reads and writes happen on the server, so the browser never talks to Supabase directly (this keeps the CSP tight) |
+| App shell streams; each page has its own `loading.tsx` | The sidebar shows instantly and page navigations show a skeleton straight away (Next.js "instant navigation"), instead of waiting for data |
+| CSP without nonces (`'unsafe-inline'` scripts) | Cache Components serve a static shell that can't carry a per-request nonce; everything else in the policy is locked down |
 | Dates shown with built-in `Intl` in Africa/Lagos time | No extra date library needed |

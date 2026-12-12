@@ -44,7 +44,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{order.order_number}</h1>
+            <h1 className="type-display text-[2.5rem] sm:text-5xl">{order.order_number}</h1>
             <OrderStatusBadge status={order.status} />
           </div>
           <p className="text-sm text-muted-foreground">

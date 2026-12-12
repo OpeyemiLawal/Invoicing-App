@@ -27,8 +27,8 @@ export async function listCustomers(opts: { q: string; view: CustomerView; page:
   if (opts.q) {
     const digits = phoneDigits(opts.q);
     query = digits.length >= 3
-      ? query.or(`full_name.ilike.%${opts.q}%,phone_digits.like.%${digits}%`)
-      : query.ilike("full_name", `%${opts.q}%`);
+      ? query.or(`full_name.ilike.%${escapeLike(opts.q)}%,phone_digits.like.%${digits}%`)
+      : query.ilike("full_name", `%${escapeLike(opts.q)}%`);
   }
 
   const { data, error, count } = await query;

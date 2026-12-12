@@ -3,51 +3,64 @@
 
 /*
  * Design tokens (shadcn/ui variable names).
- * Direction: warm off-white surfaces, charcoal text, restrained bronze accent.
+ *
+ * "Indigo and tape": a tailor's workbench reduced to three materials.
+ *   - Cloth: a cool, unbleached white canvas with pure white work surfaces.
+ *   - Adire indigo: the ink. Text, primary actions, focus.
+ *   - Tape-measure yellow: used in ONE place, the tape measure that shows
+ *     how much of the money has come in. Nothing else is yellow.
+ *   - Thread red marks what is overdue; leaf green marks what is paid.
+ * One typeface (Bricolage Grotesque, variable): condensed and heavy for
+ * headings and amounts, optical-size text cut for everything else.
  */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 
-  --background: oklch(0.985 0.004 85);
-  --foreground: oklch(0.24 0.008 60);
+  --background: #f3f4f7;
+  --foreground: #16173a;
 
-  --card: oklch(0.995 0.002 85);
-  --card-foreground: oklch(0.24 0.008 60);
-  --popover: oklch(0.995 0.002 85);
-  --popover-foreground: oklch(0.24 0.008 60);
+  --card: #ffffff;
+  --card-foreground: #16173a;
+  --popover: #ffffff;
+  --popover-foreground: #16173a;
 
-  --primary: oklch(0.27 0.01 60);
-  --primary-foreground: oklch(0.985 0.004 85);
+  --primary: #1d2366;
+  --primary-foreground: #ffffff;
 
-  --secondary: oklch(0.955 0.008 80);
-  --secondary-foreground: oklch(0.27 0.01 60);
+  --secondary: #e9ebf3;
+  --secondary-foreground: #1d2366;
 
-  --muted: oklch(0.96 0.006 80);
-  --muted-foreground: oklch(0.5 0.012 60);
+  --muted: #eceef4;
+  --muted-foreground: #5b5f80;
 
-  --accent: oklch(0.945 0.018 75);
-  --accent-foreground: oklch(0.32 0.03 60);
+  --accent: #e8eaf6;
+  --accent-foreground: #1d2366;
 
-  /* Bronze: used sparingly for focus rings and active navigation */
-  --brand: oklch(0.58 0.08 65);
-  --brand-foreground: oklch(0.99 0.004 85);
+  /* Indigo: active navigation, links, focus */
+  --brand: #2f3cb0;
+  --brand-foreground: #ffffff;
 
-  --destructive: oklch(0.55 0.19 27);
-  --success: oklch(0.52 0.11 150);
+  /* Tape-measure yellow: only the tape */
+  --tape: #f6c62b;
+  --tape-ink: #2a2200;
 
-  --border: oklch(0.9 0.008 80);
-  --input: oklch(0.88 0.01 80);
-  --ring: oklch(0.58 0.08 65);
+  --destructive: #c0392f;
+  --success: #1e7a53;
 
-  --sidebar: oklch(0.97 0.006 80);
-  --sidebar-foreground: oklch(0.27 0.01 60);
-  --sidebar-accent: oklch(0.93 0.016 75);
-  --sidebar-accent-foreground: oklch(0.24 0.008 60);
-  --sidebar-border: oklch(0.9 0.008 80);
+  --border: #e1e3ec;
+  --input: #d5d8e4;
+  --ring: #2f3cb0;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #2c2f55;
+  --sidebar-accent: #eef0f8;
+  --sidebar-accent-foreground: #16173a;
+  --sidebar-border: #e1e3ec;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -70,6 +83,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-tape: var(--tape);
+  --color-tape-ink: var(--tape-ink);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-border: var(--border);
@@ -86,7 +101,56 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    font-optical-sizing: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "ss01";
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--tape);
+    color: var(--tape-ink);
+  }
+}
+
+@layer components {
+  /* Condensed, heavy display cut: page titles and the big amounts */
+  .type-display {
+    font-family: var(--font-display);
+    font-weight: 720;
+    font-stretch: 78%;
+    letter-spacing: -0.02em;
+    line-height: 0.95;
+  }
+  /* Amounts in tables and lists */
+  .type-figure {
+    font-variant-numeric: tabular-nums;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* The tape measure unrolls once when it first appears */
+@keyframes tape-unroll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.tape-unroll {
+  animation: tape-unroll 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tape-unroll {
+    animation: none;
   }
 }

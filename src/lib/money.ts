@@ -55,3 +55,17 @@ export function percentOfKobo(subtotalKobo: bigint, pct: string): bigint | null 
 export function isZeroAmount(value: string | null | undefined): boolean {
   return /^0*(\.0*)?$/.test((value ?? "").trim()) && (value ?? "").trim() !== "";
 }
+
+/**
+ * Share of `part` in `whole`, as a whole-number percentage for display
+ * (exact kobo arithmetic, clamped to 0–100, rounded down so 99.6% never
+ * shows as "100%" while money is still owed).
+ */
+export function percentCollected(part: string, whole: string): number {
+  const p = parseNairaToKobo(part);
+  const w = parseNairaToKobo(whole);
+  if (p === null || w === null || w <= 0n) return 0;
+  if (p <= 0n) return 0;
+  if (p >= w) return 100;
+  return Number((p * 100n) / w);
+}

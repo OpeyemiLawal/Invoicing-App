@@ -20,12 +20,14 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/80 transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              active && "bg-sidebar-accent text-sidebar-accent-foreground",
+              "relative flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] text-sidebar-foreground/75 transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40",
+              // the active page gets a running stitch down its left edge
+              active &&
+                "bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:inset-y-2 before:left-0 before:border-l-2 before:border-dashed before:border-brand",
             )}
           >
             <Icon
-              className={cn("size-4", active ? "text-brand" : "text-muted-foreground")}
+              className={cn("size-[18px]", active ? "text-brand" : "text-muted-foreground")}
               aria-hidden
             />
             {label}

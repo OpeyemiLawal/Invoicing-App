@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireBusiness } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, PaymentStatus } from "@/lib/supabase/database.types";
+import type { InvoiceFilter } from "@/lib/invoices/status";
 import { pageRange } from "@/lib/data/pagination";
 import { escapeLike, phoneDigits } from "@/lib/validation/customer";
 import { uuid } from "@/lib/validation/shared";
@@ -56,23 +57,39 @@ export async function searchCustomerIds(q: string) {
   return (data ?? []).map((c) => c.id);
 }
 
-export async function listInvoices(opts: { q: string; status: PaymentStatus | ""; page: number }) {
+/** Order ids whose order number matches a search (so invoices can be found by order). */
+async function searchOrderIds(q: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("orders").select("id").ilike("order_number", `%${escapeLike(q)}%`).limit(200);
+  return (data ?? []).map((o) => o.id);
+}
+
+export async function listInvoices(opts: { q: string; status: InvoiceFilter | ""; page: number }) {
   await requireBusiness();
   const supabase = await createClient();
   const { from, to, page } = pageRange(opts.page);
 
-  let query = supabase
-    .from("invoices_with_balance")
-    .select(LIST_COLUMNS, { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range(from, to);
+  let query = supabase.from("invoices_with_balance").select(LIST_COLUMNS, { count: "exact" }).range(from, to);
 
-  if (opts.status) query = query.eq("payment_status", opts.status);
+  if (opts.status === "outstanding") {
+    // Money still to collect. Overdue invoices have the earliest due dates, so
+    // sorting by due date (undated last) puts every overdue invoice first.
+    query = query
+      .eq("status", "issued")
+      .gt("balance_due", 0)
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .order("issue_date", { ascending: true });
+  } else {
+    if (opts.status) query = query.eq("payment_status", opts.status);
+    query = query.order("created_at", { ascending: false });
+  }
+
   if (opts.q) {
-    const ids = await searchCustomerIds(opts.q);
-    query = ids.length
-      ? query.or(`invoice_number.ilike.%${escapeLike(opts.q)}%,customer_id.in.(${ids.join(",")})`)
-      : query.ilike("invoice_number", `%${escapeLike(opts.q)}%`);
+    const [customerIds, orderIds] = await Promise.all([searchCustomerIds(opts.q), searchOrderIds(opts.q)]);
+    const filters = [`invoice_number.ilike.%${escapeLike(opts.q)}%`];
+    if (customerIds.length) filters.push(`customer_id.in.(${customerIds.join(",")})`);
+    if (orderIds.length) filters.push(`order_id.in.(${orderIds.join(",")})`);
+    query = query.or(filters.join(","));
   }
 
   const { data, error, count } = await query;

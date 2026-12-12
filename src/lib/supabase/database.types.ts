@@ -335,6 +335,28 @@ export type Database = {
       create_business: { Args: { p_business_name: string }; Returns: string };
       current_business_id: { Args: Record<PropertyKey, never>; Returns: string | null };
       lagos_today: { Args: Record<PropertyKey, never>; Returns: string };
+      dashboard_summary: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          today: string;
+          customers_active: number;
+          customers_archived: number;
+          orders_total: number;
+          orders_active: number;
+          orders_completed: number;
+          orders_delivered: number;
+          orders_cancelled: number;
+          deliveries_overdue: number;
+          deliveries_next_7_days: number;
+          invoices_draft: number;
+          invoices_open: number;
+          invoices_unpaid: number;
+          invoices_partially_paid: number;
+          invoices_overdue: number;
+          outstanding_total: string;
+          overdue_total: string;
+        }[];
+      };
       create_measurement_profile: {
         Args: {
           p_customer_id: string;

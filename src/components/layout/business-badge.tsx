@@ -13,7 +13,7 @@ export function BusinessBadge({ name, logoUrl }: { name: string; logoUrl: string
       ) : (
         <BrandMark className="shrink-0" />
       )}
-      <span className="truncate font-semibold tracking-tight">{name}</span>
+      <span className="truncate text-[15px] font-semibold tracking-tight">{name}</span>
     </div>
   );
 }

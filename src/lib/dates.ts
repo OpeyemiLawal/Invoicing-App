@@ -27,6 +27,17 @@ export function todayInLagos(now: Date = new Date()): string {
   }).format(now);
 }
 
+/**
+ * Validates an optional from/to pair of YYYY-MM-DD dates from the URL.
+ * Invalid values are dropped; a reversed range is swapped.
+ */
+export function parseDateRange(rawFrom: string, rawTo: string): { from: string; to: string } {
+  let from = isDateOnly(rawFrom) ? rawFrom : "";
+  let to = isDateOnly(rawTo) ? rawTo : "";
+  if (from && to && from > to) [from, to] = [to, from];
+  return { from, to };
+}
+
 /** Adds whole days to a YYYY-MM-DD date (calendar arithmetic in UTC, no DST issues). */
 export function addDays(dateOnly: string, days: number): string {
   if (!isDateOnly(dateOnly)) throw new RangeError(`Invalid date: ${dateOnly}`);

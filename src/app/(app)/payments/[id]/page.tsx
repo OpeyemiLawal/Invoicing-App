@@ -30,7 +30,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
     <div className="grid max-w-3xl grid-cols-1 gap-6">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{p.payment_number}</h1>
+          <h1 className="type-display text-[2.5rem] sm:text-5xl">{p.payment_number}</h1>
           {p.is_reversed && <ReversedBadge />}
         </div>
         <p className="text-sm text-muted-foreground">

@@ -7,7 +7,7 @@ import type { OrderStatus } from "@/lib/supabase/database.types";
 import { addDays, todayInLagos } from "@/lib/dates";
 import { pageRange } from "@/lib/data/pagination";
 import { getMeasurementProfile, type MeasurementProfile } from "@/lib/data/measurements";
-import { phoneDigits } from "@/lib/validation/customer";
+import { escapeLike, phoneDigits } from "@/lib/validation/customer";
 import { uuid } from "@/lib/validation/shared";
 
 export type OrderDueFilter = "" | "overdue" | "week" | "today";
@@ -40,7 +40,7 @@ async function attachCustomers<T extends { customer_id: string }>(rows: T[]) {
 
 export async function listOrders(opts: {
   q: string;
-  status: OrderStatus | "" | "open";
+  status: OrderStatus | "" | "open" | "active";
   due: OrderDueFilter;
   page: number;
 }) {
@@ -55,6 +55,7 @@ export async function listOrders(opts: {
     .range(from, to);
 
   if (opts.status === "open") query = query.in("status", ["pending", "in_progress", "completed"]);
+  else if (opts.status === "active") query = query.in("status", ["pending", "in_progress"]);
   else if (opts.status) query = query.eq("status", opts.status);
 
   if (opts.due) {
@@ -75,13 +76,13 @@ export async function listOrders(opts: {
     const digits = phoneDigits(opts.q);
     let customerQuery = supabase.from("customers").select("id").limit(200);
     customerQuery = digits.length >= 3
-      ? customerQuery.or(`full_name.ilike.%${opts.q}%,phone_digits.like.%${digits}%`)
-      : customerQuery.ilike("full_name", `%${opts.q}%`);
+      ? customerQuery.or(`full_name.ilike.%${escapeLike(opts.q)}%,phone_digits.like.%${digits}%`)
+      : customerQuery.ilike("full_name", `%${escapeLike(opts.q)}%`);
     const { data: matches } = await customerQuery;
     const ids = (matches ?? []).map((c) => c.id);
     query = ids.length
-      ? query.or(`order_number.ilike.%${opts.q}%,customer_id.in.(${ids.join(",")})`)
-      : query.ilike("order_number", `%${opts.q}%`);
+      ? query.or(`order_number.ilike.%${escapeLike(opts.q)}%,customer_id.in.(${ids.join(",")})`)
+      : query.ilike("order_number", `%${escapeLike(opts.q)}%`);
   }
 
   const { data, error, count } = await query;

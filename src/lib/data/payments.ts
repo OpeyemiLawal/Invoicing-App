@@ -1,4 +1,6 @@
 import "server-only";
+
+import { LAGOS_OFFSET, addDays } from "@/lib/dates";
 import { notFound } from "next/navigation";
 
 import { requireBusiness } from "@/lib/auth/dal";
@@ -47,7 +49,14 @@ async function attach(rows: Omit<PaymentListRow, "customer" | "invoice">[]): Pro
   return rows.map((r) => ({ ...r, customer: c.get(r.customer_id) ?? null, invoice: i.get(r.invoice_id) ?? null }));
 }
 
-export async function listPayments(opts: { q: string; method: PaymentMethod | ""; page: number }) {
+export async function listPayments(opts: {
+  q: string;
+  method: PaymentMethod | "";
+  /** Inclusive Lagos calendar dates (YYYY-MM-DD), already validated. */
+  from?: string;
+  to?: string;
+  page: number;
+}) {
   await requireBusiness();
   const supabase = await createClient();
   const { from, to, page } = pageRange(opts.page);
@@ -58,6 +67,9 @@ export async function listPayments(opts: { q: string; method: PaymentMethod | ""
     .order("paid_at", { ascending: false })
     .range(from, to);
   if (opts.method) query = query.eq("method", opts.method);
+  // paid_at is a timestamp; whole Lagos days are [day 00:00 +01:00, next day 00:00 +01:00)
+  if (opts.from) query = query.gte("paid_at", `${opts.from}T00:00:00${LAGOS_OFFSET}`);
+  if (opts.to) query = query.lt("paid_at", `${addDays(opts.to, 1)}T00:00:00${LAGOS_OFFSET}`);
   if (opts.q) {
     const ids = await searchCustomerIds(opts.q);
     const like = `%${escapeLike(opts.q)}%`;

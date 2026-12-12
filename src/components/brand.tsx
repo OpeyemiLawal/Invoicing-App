@@ -1,19 +1,20 @@
-import { Scissors } from "lucide-react";
-
 import { cn } from "@/lib/utils";
 
-export const APP_NAME = "Tailor Manager";
+/** The brand this app is made for. */
+export const APP_NAME = "Body Amor";
 
+/** "BA" monogram on indigo, with a strip of tape along the bottom edge. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground",
+        "relative inline-flex size-8 items-center justify-center overflow-hidden rounded-lg bg-primary pb-0.5 text-primary-foreground",
         className,
       )}
       aria-hidden
     >
-      <Scissors className="size-4" />
+      <span className="type-display text-[15px] leading-none tracking-tight">BA</span>
+      <span className="absolute inset-x-0 bottom-0 h-1 bg-tape" />
     </span>
   );
 }

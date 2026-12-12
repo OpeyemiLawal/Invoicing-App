@@ -5,9 +5,10 @@ import { Receipt, User } from "lucide-react";
 import { getInvoice } from "@/lib/data/invoices";
 import { formatDateOnly } from "@/lib/dates";
 import { formatDateTime, formatNaira } from "@/lib/format";
-import { isZeroAmount } from "@/lib/money";
+import { isZeroAmount, percentCollected } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/invoices/status";
 import { FlashToast } from "@/components/flash-toast";
+import { TapeMeasure } from "@/components/tape-measure";
 import { DocumentActions } from "@/components/documents/document-actions";
 import { InvoiceActions } from "@/components/invoices/invoice-actions";
 import { InvoiceStatusBadge, ReversedBadge } from "@/components/invoices/invoice-status-badge";
@@ -52,7 +53,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="type-display text-[2.5rem] sm:text-5xl">{title}</h1>
           <InvoiceStatusBadge status={inv.payment_status} />
         </div>
         <p className="text-sm text-muted-foreground">
@@ -91,6 +92,27 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             </p>
           )}
         </div>
+      )}
+      {inv.status === "issued" && inv.total_amount && inv.amount_paid && inv.balance_due && (
+        <section aria-labelledby="paid-heading" className="grid gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+            <div>
+              <h2 id="paid-heading" className="text-sm font-medium text-muted-foreground">
+                {isZeroAmount(inv.balance_due) ? "Paid in full" : "Balance due"}
+              </h2>
+              <p className="type-display mt-1 text-5xl">
+                {formatNaira(isZeroAmount(inv.balance_due) ? inv.total_amount : inv.balance_due)}
+              </p>
+            </div>
+            <p className="pb-1 text-sm text-muted-foreground">
+              {formatNaira(inv.amount_paid)} of {formatNaira(inv.total_amount)} paid
+            </p>
+          </div>
+          <TapeMeasure
+            percent={percentCollected(inv.amount_paid, inv.total_amount)}
+            label={`${formatNaira(inv.amount_paid)} of ${formatNaira(inv.total_amount)} paid`}
+          />
+        </section>
       )}
       {inv.replaces && (
         <p className="text-sm text-muted-foreground">

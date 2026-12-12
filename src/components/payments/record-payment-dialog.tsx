@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Banknote } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export function RecordPaymentDialog({ invoiceId, balanceDue }: { invoiceId: string; balanceDue: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [done, setDone] = useState<{ paymentId: string; receiptId: string } | null>(null);
@@ -71,7 +73,13 @@ export function RecordPaymentDialog({ invoiceId, balanceDue }: { invoiceId: stri
         const result = await recordPayment(invoiceId, raw, requestId);
         if (result.ok && result.data) {
           setDone(result.data);
-          toast.success(result.message ?? "Payment recorded.");
+          const { paymentId } = result.data;
+          // The receipt link also lives in the toast: a final payment marks the
+          // invoice Paid, which removes this dialog along with the Record button.
+          toast.success(result.message ?? "Payment recorded.", {
+            action: { label: "View receipt", onClick: () => router.push(`/payments/${paymentId}`) },
+            duration: 10_000,
+          });
         } else if (!result.ok) {
           applyServerErrors(result, form.setError);
           setFormError(result.error);

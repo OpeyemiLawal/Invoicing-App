@@ -13,7 +13,19 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
 export const INVOICE_FILTERS: PaymentStatus[] = ["unpaid", "partially_paid", "overdue", "paid", "draft", "void"];
 
 export function isPaymentStatus(value: string): value is PaymentStatus {
-  return value in PAYMENT_STATUS_LABELS;
+  return Object.hasOwn(PAYMENT_STATUS_LABELS, value);
+}
+
+/**
+ * "outstanding" = issued invoices that still have money to collect
+ * (unpaid, partially paid or overdue), listed with overdue ones first.
+ */
+export type InvoiceFilter = PaymentStatus | "outstanding";
+
+export const OUTSTANDING_LABEL = "To collect";
+
+export function isInvoiceFilter(value: string): value is InvoiceFilter {
+  return value === "outstanding" || isPaymentStatus(value);
 }
 
 export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "bank_transfer", "pos"];

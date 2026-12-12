@@ -62,7 +62,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{customer.full_name}</h1>
+          <h1 className="type-display text-[2.5rem] sm:text-5xl">{customer.full_name}</h1>
           <p className="text-sm text-muted-foreground">
             {GENDER_LABELS[customer.gender]} · Customer since {formatDate(customer.created_at)}
           </p>
