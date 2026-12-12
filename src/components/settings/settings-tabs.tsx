@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/settings", label: "Business" },
-  { href: "/settings/measurements", label: "Measurement fields" },
+  { href: "/settings/measurements", label: "Measurements" },
 ];
 
 export function SettingsTabs() {

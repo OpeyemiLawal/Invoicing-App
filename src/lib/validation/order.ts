@@ -28,6 +28,13 @@ export const orderItemSchema = z.object({
     .min(1, "Enter the clothing type")
     .max(60, "Clothing type must be 60 characters or fewer"),
   description: optionalText(1000, "Description"),
+  /** optional garment style, e.g. Trousers > Bootcut ("" = none) */
+  styleId: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || uuid.safeParse(v).success, "Choose a style from the list")
+    .transform((v) => (v ? v : null)),
   quantity: z
     .string()
     .trim()
@@ -70,6 +77,7 @@ export function toOrderItemsPayload(items: OrderValues["items"]) {
   return items.map((item) => ({
     category: item.category,
     description: item.description,
+    style_id: item.styleId,
     quantity: Number(item.quantity),
     // exact decimal string, e.g. "15000.50"; never a float
     unit_price: normaliseNairaInput(item.unitPrice),

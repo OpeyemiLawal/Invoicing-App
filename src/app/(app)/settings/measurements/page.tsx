@@ -1,32 +1,21 @@
 import type { Metadata } from "next";
 
-import { listMeasurementFields } from "@/lib/data/measurements";
+import { listMeasurementLayout } from "@/lib/data/measurements";
 import { PageHeader } from "@/components/page-header";
-import { MeasurementFieldsManager } from "@/components/settings/measurement-fields-manager";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MeasurementSettings } from "@/components/settings/measurement-settings";
 
-export const metadata: Metadata = { title: "Measurement fields" };
+export const metadata: Metadata = { title: "Measurement settings" };
 
-export default async function MeasurementFieldsPage() {
-  const fields = await listMeasurementFields({ includeHidden: true });
+export default async function MeasurementSettingsPage() {
+  const { garments, styles, fields } = await listMeasurementLayout({ includeHidden: true });
 
   return (
-    <div className="grid grid-cols-1 max-w-2xl gap-6">
+    <div className="grid max-w-3xl grid-cols-1 gap-6">
       <PageHeader
-        title="Measurement fields"
-        description="The fields shown when you record a customer's measurements. All values are in centimetres (cm)."
+        title="Measurements"
+        description="Set up the garments you sew, their styles and the fields you measure. All values are in centimetres (cm). Renaming or hiding anything never changes measurements you've already recorded."
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>Fields</CardTitle>
-          <CardDescription>
-            Renaming or hiding a field never changes measurements you&apos;ve already recorded.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <MeasurementFieldsManager fields={fields} />
-        </CardContent>
-      </Card>
+      <MeasurementSettings garments={garments} styles={styles} fields={fields} />
     </div>
   );
 }

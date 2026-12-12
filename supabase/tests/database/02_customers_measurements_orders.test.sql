@@ -40,8 +40,8 @@ insert into ids values ('biz_a', public.create_business('Shop A'));
 -- -----------------------------------------------------------------------------
 select results_eq(
   $$ select count(*)::int from public.measurement_templates where is_default and archived_at is null $$,
-  $$ values (12) $$,
-  'A new business gets the 12 default measurement fields'
+  $$ values (14) $$,
+  'A new business gets the 14 default garment measurement fields'
 );
 
 select lives_ok(
@@ -53,7 +53,7 @@ insert into ids select 'tpl_chest', id from public.measurement_templates where n
 insert into ids select 'tpl_waist', id from public.measurement_templates where name = 'Waist';
 
 select throws_ok(
-  $$ insert into public.measurement_templates (name) values ('  chest ') $$,
+  $$ insert into public.measurement_templates (name) values ('  agbada LENGTH ') $$,
   '23505', null,
   'Two active fields cannot share a name'
 );

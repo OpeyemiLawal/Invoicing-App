@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { getOrder } from "@/lib/data/orders";
-import { listMeasurementProfiles } from "@/lib/data/measurements";
+import { listMeasurementProfiles, listStylesForOrders } from "@/lib/data/measurements";
 import { isOpenOrder } from "@/lib/orders/status";
 import { PageHeader } from "@/components/page-header";
 import { OrderForm } from "@/components/orders/order-form";
@@ -14,7 +14,7 @@ export default async function EditOrderPage({ params }: PageProps<"/orders/[id]/
   const order = await getOrder(id);
   if (!isOpenOrder(order.status)) redirect(`/orders/${id}`);
 
-  const profiles = await listMeasurementProfiles(order.customer_id);
+  const [profiles, styles] = await Promise.all([listMeasurementProfiles(order.customer_id), listStylesForOrders()]);
 
   return (
     <div className="grid grid-cols-1 max-w-3xl gap-6">
@@ -23,6 +23,13 @@ export default async function EditOrderPage({ params }: PageProps<"/orders/[id]/
         orderId={order.id}
         customers={[]}
         fixedCustomer={{ id: order.customer.id, full_name: order.customer.full_name, phone: order.customer.phone }}
+        styleOptions={styles.map((st) => ({
+          id: st.id,
+          name: st.name,
+          garmentId: st.garment_id,
+          garmentName: st.garment.name,
+          hidden: Boolean(st.archived_at || st.garment.archived_at),
+        }))}
         initialMeasurementOptions={profiles.map((p) => ({
           id: p.id,
           measured_on: p.measured_on,
@@ -41,6 +48,7 @@ export default async function EditOrderPage({ params }: PageProps<"/orders/[id]/
             description: i.description ?? "",
             quantity: String(i.quantity),
             unitPrice: i.unit_price,
+            styleId: i.style_id ?? "",
           })),
         }}
       />

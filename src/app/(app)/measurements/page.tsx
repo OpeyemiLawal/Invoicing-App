@@ -5,6 +5,7 @@ import { History, Plus, Ruler, Settings2 } from "lucide-react";
 import { listMeasurementOverview } from "@/lib/data/measurements";
 import { firstParam, parsePage, sanitizeSearch } from "@/lib/data/pagination";
 import { formatDateOnly } from "@/lib/dates";
+import { valueLabel } from "@/lib/measurements/layout";
 import { formatMeasurement } from "@/lib/format";
 import { parseMeasuredFilter, previewValues, type MeasuredFilter } from "@/lib/measurements/overview";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ export default async function MeasurementsPage({ searchParams }: PageProps<"/mea
           <Button asChild variant="outline">
             <Link href="/settings/measurements">
               <Settings2 aria-hidden />
-              Measurement fields
+              Garments &amp; fields
             </Link>
           </Button>
         }
@@ -199,13 +200,17 @@ function NotMeasured() {
   return <span className="text-sm text-muted-foreground">Not measured yet</span>;
 }
 
-function ValuePreview({ values }: { values: { field_name: string; value: string; unit: string }[] }) {
+function ValuePreview({
+  values,
+}: {
+  values: { field_name: string; style_name?: string | null; value: string; unit: string }[];
+}) {
   return (
     <>
       {values.map((v, i) => (
-        <span key={v.field_name} className="whitespace-nowrap">
+        <span key={valueLabel(v)} className="whitespace-nowrap">
           {i > 0 && <span className="text-muted-foreground"> · </span>}
-          {v.field_name} <span className="font-medium tabular-nums">{formatMeasurement(v.value)}</span>
+          {valueLabel(v)} <span className="font-medium tabular-nums">{formatMeasurement(v.value)}</span>
         </span>
       ))}
     </>

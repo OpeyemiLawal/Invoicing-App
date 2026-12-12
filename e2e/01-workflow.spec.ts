@@ -65,19 +65,35 @@ test("2. Create a customer", async () => {
   await expectToast(page, "Customer added.");
 });
 
-test("4. Add a custom measurement field", async () => {
+test("4. Set up garments: a custom field and a new trouser style", async () => {
   await page.goto("/settings/measurements");
-  await page.locator("#new-field").fill("Agbada length");
-  await page.getByRole("button", { name: "Add field" }).click();
+  // Default garments are ready to use
+  await expect(page.getByRole("heading", { name: "Shirt / top" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trousers" })).toBeVisible();
+
+  await page.locator("#add-field-other").fill("Agbada length");
+  await page.locator("form").filter({ has: page.locator("#add-field-other") }).getByRole("button", { name: "Add field" }).click();
   await expectToast(page, '"Agbada length" added.');
+
+  await page.getByLabel("New style for Trousers").fill("Slim fit");
+  await page.getByLabel("New style for Trousers").press("Enter");
+  await expectToast(page, '"Slim fit" added.');
+  await expect(page.getByRole("button", { name: /^Slim fit/ })).toBeVisible();
 });
 
 test("3-4. Add a measurement profile with the custom field", async () => {
   await page.goto(`/customers/${ids.customer}/measurements/new`);
-  const fields = page.locator("fieldset");
-  await fields.getByLabel("Chest", { exact: true }).fill("102.5");
-  await fields.getByLabel("Waist", { exact: true }).fill("86");
-  await fields.getByLabel("Agbada length", { exact: true }).fill("150");
+  const shirt = page.getByRole("group", { name: "Shirt / top" });
+  const trousers = page.getByRole("group", { name: "Trousers" });
+  await shirt.getByLabel("Chest", { exact: true }).fill("102.5");
+  await shirt.getByLabel("Sleeve length Long sleeve", { exact: true }).fill("62.5");
+  await shirt.getByLabel("Sleeve length Short sleeve", { exact: true }).fill("25");
+  await trousers.getByLabel("Waist", { exact: true }).fill("86");
+  await trousers.getByLabel("Trouser length Bootcut", { exact: true }).fill("101.5");
+  await trousers.getByLabel("Trouser length Slim fit", { exact: true }).fill("99");
+  await page.getByRole("group", { name: "Other" }).getByLabel("Agbada length", { exact: true }).fill("150");
+  await expect(page.getByText("3 filled")).toHaveCount(2); // Shirt / top and Trousers
+  await expect(page.getByText("1 filled")).toBeVisible(); // Other
   await page.getByRole("button", { name: "Save measurements" }).click();
   await page.waitForURL(new RegExp(`/customers/${ids.customer}`));
   await expectToast(page, "Measurements saved.");
@@ -109,7 +125,9 @@ test("5-6. Create an order with several items, linked to the measurements", asyn
   await page.locator("#items-0-quantity").fill("2");
   await page.locator("#items-0-unitPrice").fill("35000");
   await page.getByRole("button", { name: "Add another item" }).click();
-  await page.locator("#items-1-category").fill("Cap");
+  // Picking a style fills an empty clothing type from the garment
+  await page.locator("#items-1-styleId").selectOption({ label: "Bootcut" });
+  await expect(page.locator("#items-1-category")).toHaveValue("Trousers");
   await page.locator("#items-1-unitPrice").fill("30000");
   await page.locator("#expectedDeliveryDate").fill(lagosDate(5));
   await page.getByRole("button", { name: "Create order" }).click();
@@ -123,6 +141,14 @@ test("5-6. Create an order with several items, linked to the measurements", asyn
   const used = page.locator("[data-slot=card]").filter({ hasText: "Measurements used" });
   await expect(used).toContainText("102.5");
   await expect(used).toContainText("Agbada length");
+
+  // The trousers item shows its style and only the Bootcut length
+  await expect(page.locator("main tbody")).toContainText("Style: Bootcut");
+  const bootcut = used.getByRole("region", { name: "Trousers, Bootcut" });
+  await expect(bootcut).toContainText("Trouser length");
+  await expect(bootcut).toContainText("101.5");
+  await expect(bootcut).not.toContainText("99.0");
+  await expect(bootcut).not.toContainText("Chest");
 });
 
 test("Dashboard shows the new order as active and due this week", async () => {
@@ -141,6 +167,7 @@ test("7. Generate an invoice from the order", async () => {
   await page.waitForURL(/\/invoices\/[0-9a-f-]{36}\/edit/);
   ids.invoice = idFromUrl(page.url(), "invoices");
   await expect(page.locator("#items-0-description")).toHaveValue("Agbada – Cream lace");
+  await expect(page.locator("#items-1-description")).toHaveValue("Trousers (Bootcut)");
   await page.getByRole("button", { name: "Save draft" }).click();
   await page.waitForURL(new RegExp(`/invoices/${ids.invoice}(\\?|$)`));
 
@@ -237,8 +264,9 @@ test("16. Download and print the invoice and receipts (PDFs)", async () => {
 test("17. Update measurements; the order keeps its original set", async () => {
   await page.goto(`/customers/${ids.customer}/measurements/new`);
   await page.getByRole("button", { name: /Start from/ }).click();
-  const chest = page.locator("fieldset").getByLabel("Chest", { exact: true });
+  const chest = page.getByRole("group", { name: "Shirt / top" }).getByLabel("Chest", { exact: true });
   await expect(chest).toHaveValue("102.5");
+  await expect(page.getByLabel("Trouser length Bootcut", { exact: true })).toHaveValue("101.5");
   await chest.fill("104");
   await page.getByRole("button", { name: "Save measurements" }).click();
   await page.waitForURL(new RegExp(`/customers/${ids.customer}`));

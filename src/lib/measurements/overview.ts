@@ -29,7 +29,13 @@ export function filterByMeasured<C extends { id: string }>(
   return customers;
 }
 
-/** First `count` measurements in field order, e.g. "Chest 102.5 · Waist 86.0". */
-export function previewValues<V extends { sort_order: number }>(values: V[], count = 4): V[] {
-  return [...values].sort((a, b) => a.sort_order - b.sort_order).slice(0, count);
+/**
+ * First `count` measurements in field order, e.g. "Chest 102.5 · Waist 86.0".
+ * Plain fields come before per-style ones, so the preview isn't three sleeve
+ * lengths in a row.
+ */
+export function previewValues<V extends { sort_order: number; style_name?: string | null }>(values: V[], count = 4): V[] {
+  return [...values]
+    .sort((a, b) => Number(Boolean(a.style_name)) - Number(Boolean(b.style_name)) || a.sort_order - b.sort_order)
+    .slice(0, count);
 }

@@ -68,7 +68,7 @@ describe("orderSchema", () => {
     const v = orderSchema.parse(base);
     expect(v.measurementProfileId).toBeNull();
     expect(toOrderItemsPayload(v.items)).toEqual([
-      { category: "Agbada", description: null, quantity: 2, unit_price: "15000.50" },
+      { category: "Agbada", description: null, style_id: null, quantity: 2, unit_price: "15000.50" },
     ]);
   });
 

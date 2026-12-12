@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { Settings2 } from "lucide-react";
 
 import { getCustomer } from "@/lib/data/customers";
-import { listMeasurementFields, listMeasurementProfiles } from "@/lib/data/measurements";
+import { listMeasurementLayout, listMeasurementProfiles } from "@/lib/data/measurements";
+import { buildFormSections, valueKey } from "@/lib/measurements/layout";
 import { todayInLagos } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { MeasurementSetForm } from "@/components/measurements/measurement-set-form";
@@ -17,7 +18,8 @@ export default async function NewMeasurementsPage({ params }: PageProps<"/custom
   const customer = await getCustomer(id);
   if (customer.archived_at) redirect(`/customers/${id}`);
 
-  const [fields, profiles] = await Promise.all([listMeasurementFields(), listMeasurementProfiles(id)]);
+  const [layout, profiles] = await Promise.all([listMeasurementLayout(), listMeasurementProfiles(id)]);
+  const sections = buildFormSections(layout.garments, layout.styles, layout.fields);
   const latest = profiles[0] ?? null;
 
   return (
@@ -31,7 +33,7 @@ export default async function NewMeasurementsPage({ params }: PageProps<"/custom
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             <Settings2 className="size-4" aria-hidden />
-            Manage fields
+            Garments & fields
           </Link>
         }
       />
@@ -39,14 +41,14 @@ export default async function NewMeasurementsPage({ params }: PageProps<"/custom
         <CardContent>
           <MeasurementSetForm
             customerId={id}
-            fields={fields.map((f) => ({ id: f.id, name: f.name }))}
+            sections={sections}
             today={todayInLagos()}
             previous={
               latest
                 ? {
                     id: latest.id,
                     measured_on: latest.measured_on,
-                    values: Object.fromEntries(latest.values.map((v) => [v.template_id, v.value])),
+                    values: Object.fromEntries(latest.values.map((v) => [valueKey(v.template_id, v.style_id), v.value])),
                   }
                 : null
             }

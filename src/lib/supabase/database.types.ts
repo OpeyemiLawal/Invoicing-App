@@ -194,9 +194,41 @@ export type Database = {
           archived_at: string | null;
           created_at: string;
           updated_at: string;
+          garment_id: string | null;
+          varies_by_style: boolean;
+        };
+        Insert: { name: string; sort_order?: number; garment_id?: string | null; varies_by_style?: boolean };
+        Update: { name?: string; archived_at?: string | null; sort_order?: number };
+        Relationships: [];
+      };
+      measurement_garments: {
+        Row: {
+          id: string;
+          business_id: string;
+          name: string;
+          sort_order: number;
+          is_default: boolean;
+          archived_at: string | null;
+          created_at: string;
+          updated_at: string;
         };
         Insert: { name: string; sort_order?: number };
-        Update: { name?: string; archived_at?: string | null };
+        Update: { name?: string; sort_order?: number; archived_at?: string | null };
+        Relationships: [];
+      };
+      measurement_styles: {
+        Row: {
+          id: string;
+          business_id: string;
+          garment_id: string;
+          name: string;
+          sort_order: number;
+          archived_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: { garment_id: string; name: string; sort_order?: number };
+        Update: { name?: string; sort_order?: number; archived_at?: string | null };
         Relationships: [];
       };
       measurement_profiles: {
@@ -224,6 +256,11 @@ export type Database = {
           unit: string;
           sort_order: number;
           value: number;
+          garment_id: string | null;
+          garment_name: string | null;
+          style_id: string | null;
+          style_name: string | null;
+          style_sort: number | null;
         };
         Insert: never;
         Update: never;
@@ -255,6 +292,10 @@ export type Database = {
           unit_price: string;
           line_total: string;
           created_at: string;
+          style_id: string | null;
+          garment_id: string | null;
+          style_name: string | null;
+          garment_name: string | null;
         };
         Insert: never;
         Update: never;

@@ -10,7 +10,7 @@ import { formatDateOnly, todayInLagos } from "@/lib/dates";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { isOpenOrder } from "@/lib/orders/status";
 import { FlashToast } from "@/components/flash-toast";
-import { MeasurementValues } from "@/components/measurements/measurement-history";
+import { OrderMeasurements } from "@/components/measurements/order-measurements";
 import { OrderStatusActions } from "@/components/orders/order-status-actions";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { DeliveryDate } from "@/components/orders/delivery-date";
@@ -156,6 +156,12 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
               <TableRow key={item.id}>
                 <TableCell className="pl-6">
                   <span className="font-medium">{item.category}</span>
+                  {item.style_name && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Style: <span className="font-medium text-foreground">{item.style_name}</span>
+                      {item.garment_name !== item.category && ` (${item.garment_name})`}
+                    </span>
+                  )}
                   {item.description && (
                     <span className="block text-xs whitespace-pre-line text-muted-foreground">{item.description}</span>
                   )}
@@ -199,7 +205,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
         </CardHeader>
         {order.measurementProfile && (
           <CardContent className="grid gap-3">
-            <MeasurementValues profile={order.measurementProfile} />
+            <OrderMeasurements items={order.items} values={order.measurementProfile.values} />
             {order.measurementProfile.notes && (
               <p className="text-sm text-muted-foreground">Notes: {order.measurementProfile.notes}</p>
             )}

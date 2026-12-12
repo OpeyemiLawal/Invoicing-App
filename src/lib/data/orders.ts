@@ -112,6 +112,10 @@ export type OrderItem = {
   quantity: number;
   unit_price: string;
   line_total: string;
+  style_id: string | null;
+  garment_id: string | null;
+  style_name: string | null;
+  garment_name: string | null;
 };
 
 export type OrderDetail = {
@@ -155,7 +159,7 @@ export async function getOrder(id: string): Promise<OrderDetail> {
     await Promise.all([
       supabase
         .from("order_items")
-        .select("id, position, category, description, quantity, unit_price::text, line_total::text")
+        .select("id, position, category, description, quantity, unit_price::text, line_total::text, style_id, garment_id, style_name, garment_name")
         .eq("order_id", id)
         .order("position"),
       supabase

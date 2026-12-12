@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { UserPlus } from "lucide-react";
 
 import { listActiveCustomerOptions } from "@/lib/data/customers";
-import { listMeasurementProfiles } from "@/lib/data/measurements";
+import { listMeasurementProfiles, listStylesForOrders } from "@/lib/data/measurements";
 import { firstParam } from "@/lib/data/pagination";
 import { todayInLagos } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
@@ -37,7 +37,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/orders/
 
   const requested = firstParam(params.customer);
   const fixedCustomer = customers.find((c) => c.id === requested);
-  const profiles = fixedCustomer ? await listMeasurementProfiles(fixedCustomer.id) : [];
+  const [profiles, styles] = await Promise.all([fixedCustomer ? listMeasurementProfiles(fixedCustomer.id) : [], listStylesForOrders()]);
 
   return (
     <div className="grid grid-cols-1 max-w-3xl gap-6">
@@ -45,6 +45,13 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/orders/
       <OrderForm
         customers={customers}
         fixedCustomer={fixedCustomer}
+        styleOptions={styles.map((st) => ({
+          id: st.id,
+          name: st.name,
+          garmentId: st.garment_id,
+          garmentName: st.garment.name,
+          hidden: Boolean(st.archived_at || st.garment.archived_at),
+        }))}
         initialMeasurementOptions={profiles.map((p) => ({
           id: p.id,
           measured_on: p.measured_on,
@@ -58,7 +65,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/orders/
           orderDate: todayInLagos(),
           expectedDeliveryDate: "",
           notes: "",
-          items: [{ category: "", description: "", quantity: "1", unitPrice: "" }],
+          items: [{ category: "", styleId: "", description: "", quantity: "1", unitPrice: "" }],
         }}
       />
     </div>

@@ -27,9 +27,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 
 export type CustomerOption = { id: string; full_name: string; phone: string | null };
+export type StyleOption = { id: string; name: string; garmentId: string; garmentName: string; hidden: boolean };
 export type MeasurementOption = { id: string; measured_on: string; notes: string | null; valueCount: number };
 
-const EMPTY_ITEM = { category: "", description: "", quantity: "1", unitPrice: "" };
+const EMPTY_ITEM = { category: "", styleId: "", description: "", quantity: "1", unitPrice: "" };
 
 /** Display-only total of quantity x price in exact kobo; the database computes the stored total. */
 function lineKobo(quantity: string, unitPrice: string) {
@@ -43,6 +44,7 @@ export function OrderForm({
   customers,
   fixedCustomer,
   initialMeasurementOptions,
+  styleOptions,
   defaultValues,
   cancelHref,
 }: {
@@ -51,6 +53,7 @@ export function OrderForm({
   /** When set, the customer can't be changed (editing, or started from a customer page). */
   fixedCustomer?: CustomerOption;
   initialMeasurementOptions: MeasurementOption[];
+  styleOptions: StyleOption[];
   defaultValues: OrderFormValues;
   cancelHref: string;
 }) {
@@ -226,7 +229,7 @@ export function OrderForm({
                     </Button>
                   )}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_13rem_5rem_8rem]">
                   <div className="grid gap-1.5">
                     <Label htmlFor={id("category")}>Clothing type</Label>
                     <Input
@@ -238,6 +241,21 @@ export function OrderForm({
                     />
                     {e?.category && <p role="alert" className="text-xs text-destructive">{e.category.message}</p>}
                   </div>
+                  <StyleSelect
+                    id={id("styleId")}
+                    options={styleOptions}
+                    selected={items?.[index]?.styleId ?? ""}
+                    error={e?.styleId?.message}
+                    {...form.register(`items.${index}.styleId`, {
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                        // Fill an empty clothing type from the garment, e.g. "Trousers".
+                        const picked = styleOptions.find((o) => o.id === event.target.value);
+                        if (picked && !form.getValues(`items.${index}.category`).trim()) {
+                          form.setValue(`items.${index}.category`, picked.garmentName, { shouldDirty: true });
+                        }
+                      },
+                    })}
+                  />
                   <div className="grid gap-1.5">
                     <Label htmlFor={id("quantity")}>Qty</Label>
                     <Input
@@ -314,5 +332,48 @@ export function OrderForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Optional garment style for an item, grouped by garment. Hidden styles are
+ * left out, except the one an existing item already uses.
+ */
+function StyleSelect({
+  id,
+  options,
+  selected,
+  error,
+  ...props
+}: {
+  id: string;
+  options: StyleOption[];
+  selected: string;
+  error?: string;
+} & React.ComponentProps<"select">) {
+  const visible = options.filter((o) => !o.hidden || o.id === selected);
+  const garments = [...new Map(visible.map((o) => [o.garmentId, o.garmentName])).entries()];
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>
+        Style <span className="font-normal text-muted-foreground">(optional)</span>
+      </Label>
+      <NativeSelect id={id} aria-invalid={Boolean(error)} disabled={visible.length === 0} {...props}>
+        <option value="">No style</option>
+        {garments.map(([garmentId, garmentName]) => (
+          <optgroup key={garmentId} label={garmentName}>
+            {visible
+              .filter((o) => o.garmentId === garmentId)
+              .map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                  {o.hidden ? " (hidden)" : ""}
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </NativeSelect>
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </div>
   );
 }

@@ -2,13 +2,15 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Copy } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { ChevronDown, Copy } from "lucide-react";
+import { useForm, useWatch, type UseFormRegister } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { createMeasurementSet } from "@/lib/actions/measurements";
 import { applyServerErrors, isRedirectError } from "@/lib/forms";
 import { formatDateOnly } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { formKeys, valueKey, type FormSection } from "@/lib/measurements/layout";
 import {
   MEASUREMENT_UNIT,
   measurementSetSchema,
@@ -23,17 +25,155 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type Field = { id: string; name: string };
+/** values are keyed like the form: valueKey(templateId, styleId) */
 type Previous = { id: string; measured_on: string; values: Record<string, string> };
+type ValueErrors = Record<string, { message?: string } | undefined>;
+
+function ValueInput({
+  name,
+  label,
+  srLabel,
+  error,
+  labelHiddenOnWide,
+  register,
+}: {
+  name: string;
+  label: string;
+  srLabel?: string;
+  error?: string;
+  /** in the style grid, the column header names the style on wider screens */
+  labelHiddenOnWide?: boolean;
+  register: UseFormRegister<MeasurementSetFormValues>;
+}) {
+  const id = `value-${name}`;
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <Label
+        htmlFor={id}
+        className={cn("truncate font-normal text-muted-foreground", labelHiddenOnWide && "md:sr-only")}
+        title={label}
+      >
+        {srLabel ? (
+          <>
+            <span className="sr-only">{srLabel} </span>
+            {label}
+          </>
+        ) : (
+          label
+        )}
+      </Label>
+      <div className="relative">
+        <Input
+          id={id}
+          inputMode="decimal"
+          autoComplete="off"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className="pr-10 tabular-nums"
+          {...register(`values.${name}`)}
+        />
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
+          {MEASUREMENT_UNIT}
+        </span>
+      </div>
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GarmentSection({
+  section,
+  register,
+  errors,
+  filled,
+}: {
+  section: FormSection;
+  register: UseFormRegister<MeasurementSetFormValues>;
+  errors: ValueErrors;
+  filled: number;
+}) {
+  const plain = section.fields.filter((f) => !f.variesByStyle);
+  const perStyle = section.fields.filter((f) => f.variesByStyle);
+  const title = section.garment?.name ?? "Other";
+  const headingId = `section-${section.garment?.id ?? "other"}`;
+
+  return (
+    <details open className="group rounded-2xl border bg-background/60">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span id={headingId} className="flex-1 text-lg font-semibold tracking-tight">
+          {title}
+        </span>
+        <span className="text-sm text-muted-foreground tabular-nums">{filled ? `${filled} filled` : "Not measured"}</span>
+        <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+
+      <div role="group" aria-labelledby={headingId} className="grid gap-5 border-t px-4 py-4 sm:px-5">
+        {plain.length > 0 && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+            {plain.map((f) => (
+              <ValueInput
+                key={f.id}
+                name={valueKey(f.id)}
+                label={f.name}
+                error={errors[valueKey(f.id)]?.message}
+                register={register}
+              />
+            ))}
+          </div>
+        )}
+
+        {perStyle.length > 0 && (
+          <div
+            className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-muted/60 p-3 sm:p-4 md:grid-cols-[minmax(7rem,10rem)_repeat(var(--styles),minmax(0,1fr))] md:items-center md:gap-y-2"
+            style={{ "--styles": section.styles.length } as React.CSSProperties}
+          >
+            {/* Column headers on wider screens; each box keeps its own label for screen readers */}
+            <div aria-hidden className="hidden text-xs font-medium text-muted-foreground md:block">
+              By style
+            </div>
+            {section.styles.map((st) => (
+              <div key={st.id} aria-hidden className="hidden truncate text-sm font-medium md:block" title={st.name}>
+                {st.name}
+              </div>
+            ))}
+            {perStyle.map((f) => (
+              <div key={f.id} role="group" aria-label={f.name} className="contents">
+                <div className="col-span-2 pt-1 text-sm font-medium md:col-span-1 md:pt-0">{f.name}</div>
+                {section.styles.map((st) => {
+                  const key = valueKey(f.id, st.id);
+                  return (
+                    <ValueInput
+                      key={key}
+                      name={key}
+                      label={st.name}
+                      srLabel={f.name}
+                      error={errors[key]?.message}
+                      labelHiddenOnWide
+                      register={register}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
 
 export function MeasurementSetForm({
   customerId,
-  fields,
+  sections,
   today,
   previous,
 }: {
   customerId: string;
-  fields: Field[];
+  sections: FormSection[];
   today: string;
   previous: Previous | null;
 }) {
@@ -45,21 +185,25 @@ export function MeasurementSetForm({
     defaultValues: {
       measuredOn: today,
       notes: "",
-      values: Object.fromEntries(fields.map((f) => [f.id, ""])),
+      values: Object.fromEntries(formKeys(sections).map((k) => [k, ""])),
     },
   });
   const { errors } = form.formState;
-  const valueErrors = (errors.values ?? {}) as Record<string, { message?: string } | undefined> & {
+  const valueErrors = (errors.values ?? {}) as ValueErrors & {
     message?: string;
     root?: { message?: string };
   };
   // "Enter at least one measurement" is reported on the group (values.root).
   const groupError = valueErrors.root?.message ?? valueErrors.message;
 
+  const watched = useWatch({ control: form.control, name: "values" }) ?? {};
+  const filledIn = (section: FormSection) =>
+    formKeys([section]).filter((k) => (watched[k] ?? "").trim() !== "").length;
+
   function copyPrevious() {
     if (!previous) return;
-    for (const f of fields) {
-      form.setValue(`values.${f.id}`, previous.values[f.id] ?? "", { shouldDirty: true });
+    for (const key of formKeys(sections)) {
+      form.setValue(`values.${key}`, previous.values[key] ?? "", { shouldDirty: true });
     }
     setBasedOn(previous.id);
   }
@@ -97,40 +241,31 @@ export function MeasurementSetForm({
         )}
       </div>
 
-      <fieldset className="grid gap-3">
-        <legend className="mb-1 text-sm font-medium">
-          Measurements <span className="font-normal text-muted-foreground">(in {MEASUREMENT_UNIT}, leave blank to skip)</span>
-        </legend>
+      <div className="grid gap-3">
+        <p className="text-sm text-muted-foreground">
+          All values in {MEASUREMENT_UNIT}. Fill in only what you measured; blank boxes are skipped.
+        </p>
         {groupError && <p role="alert" className="text-xs font-medium text-destructive">{groupError}</p>}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
-          {fields.map((f) => {
-            const error = f.id === "root" ? undefined : valueErrors[f.id]?.message;
-            const id = `value-${f.id}`;
-            return (
-              <div key={f.id} className="grid gap-1.5">
-                <Label htmlFor={id} className="truncate">{f.name}</Label>
-                <div className="relative">
-                  <Input
-                    id={id}
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? `${id}-error` : undefined}
-                    className="pr-10 tabular-nums"
-                    {...form.register(`values.${f.id}`)}
-                  />
-                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
-                    {MEASUREMENT_UNIT}
-                  </span>
-                </div>
-                {error && (
-                  <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </fieldset>
+        {sections.length === 0 ? (
+          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            There are no measurement fields yet.{" "}
+            <Link href="/settings/measurements" className="font-medium text-foreground underline underline-offset-4">
+              Set up garments and fields
+            </Link>
+            .
+          </p>
+        ) : (
+          sections.map((section) => (
+            <GarmentSection
+              key={section.garment?.id ?? "other"}
+              section={section}
+              register={form.register}
+              errors={valueErrors}
+              filled={filledIn(section)}
+            />
+          ))
+        )}
+      </div>
 
       <FormField id="notes" label="Notes" optional error={errors.notes?.message}>
         {(aria) => <Textarea {...aria} rows={2} placeholder="e.g. Prefers a loose fit" {...form.register("notes")} />}

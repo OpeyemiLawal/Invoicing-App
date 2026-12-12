@@ -3,21 +3,63 @@ import { Ruler } from "lucide-react";
 import type { MeasurementProfile } from "@/lib/data/measurements";
 import { formatDateOnly } from "@/lib/dates";
 import { formatDateTime, formatMeasurement } from "@/lib/format";
+import { groupRecorded, type RecordedValue } from "@/lib/measurements/layout";
 import { Badge } from "@/components/ui/badge";
 
-/** One measurement set: values in a compact grid. */
-export function MeasurementValues({ profile }: { profile: MeasurementProfile }) {
+function Figure({ value, unit }: { value: string; unit: string }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
-      {profile.values.map((v) => (
-        <div key={v.template_id} className="flex items-baseline justify-between gap-2 border-b border-dashed pb-1">
-          <dt className="truncate text-sm text-muted-foreground">{v.field_name}</dt>
-          <dd className="text-sm font-medium tabular-nums">
-            {formatMeasurement(v.value)} <span className="text-xs font-normal text-muted-foreground">{v.unit}</span>
-          </dd>
-        </div>
+    <span className="text-sm font-medium tabular-nums">
+      {formatMeasurement(value)} <span className="text-xs font-normal text-muted-foreground">{unit}</span>
+    </span>
+  );
+}
+
+/**
+ * One measurement set, grouped by garment. A field measured per style lists
+ * each style's value under it. Sets recorded before garments existed show as
+ * a single plain list.
+ */
+export function MeasurementValues({
+  values,
+}: {
+  values: RecordedValue[];
+}) {
+  const groups = groupRecorded(values);
+  const showHeadings = groups.some((g) => g.garment);
+
+  return (
+    <div className="grid gap-5">
+      {groups.map((group) => (
+        <section key={group.garmentId ?? "other"} className="grid gap-2">
+          {showHeadings && (
+            <h4 className="text-sm font-semibold">{group.garment ?? "Other"}</h4>
+          )}
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 min-[420px]:grid-cols-2 lg:grid-cols-3">
+            {group.fields.map((f) =>
+              f.styles.length ? (
+                <div key={f.templateId} className="grid gap-1 border-b border-dashed pb-1 min-[420px]:col-span-2 lg:col-span-3">
+                  <dt className="text-sm text-muted-foreground">{f.name}</dt>
+                  <dd className="flex flex-wrap gap-x-5 gap-y-1">
+                    {f.styles.map((st) => (
+                      <span key={st.styleId ?? st.name} className="inline-flex items-baseline gap-1.5">
+                        <span className="text-xs text-muted-foreground">{st.name}</span>
+                        <Figure value={st.value} unit={f.unit} />
+                      </span>
+                    ))}
+                    {f.value !== null && <Figure value={f.value} unit={f.unit} />}
+                  </dd>
+                </div>
+              ) : (
+                <div key={f.templateId} className="flex items-baseline justify-between gap-2 border-b border-dashed pb-1">
+                  <dt className="truncate text-sm text-muted-foreground">{f.name}</dt>
+                  <dd>{f.value !== null && <Figure value={f.value} unit={f.unit} />}</dd>
+                </div>
+              ),
+            )}
+          </dl>
+        </section>
       ))}
-    </dl>
+    </div>
   );
 }
 
@@ -59,7 +101,7 @@ export function MeasurementHistory({
                 <span className="ml-auto hidden text-xs text-muted-foreground group-open:inline">Hide</span>
               </summary>
               <div className="grid gap-3 border-t px-4 py-4">
-                <MeasurementValues profile={profile} />
+                <MeasurementValues values={profile.values} />
                 {profile.notes && <p className="text-sm text-muted-foreground">Notes: {profile.notes}</p>}
                 <p className="text-xs text-muted-foreground">Recorded {formatDateTime(profile.created_at)}</p>
               </div>
