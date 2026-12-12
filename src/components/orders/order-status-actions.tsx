@@ -29,7 +29,7 @@ const ACTION_LABEL: Record<OrderStatus, (from: OrderStatus) => string> = {
 const CONFIRM_TEXT: Partial<Record<OrderStatus, string>> = {
   delivered: "Delivered is final. The order can't be edited or moved to another status afterwards.",
   cancelled:
-    "Cancelling is final. The order and its items are kept in the history, but it can't be reopened or edited.",
+    "Cancelling is final. The order and its items are kept in the history, but it can't be reopened or edited. Its draft invoice, if any, is discarded.",
 };
 
 export function OrderStatusActions({ orderId, status }: { orderId: string; status: OrderStatus }) {

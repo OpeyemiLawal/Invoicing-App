@@ -58,7 +58,9 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         </div>
         <p className="text-sm text-muted-foreground">
           {inv.status === "draft"
-            ? "Draft: not yet issued, so it has no number and can't be paid."
+            ? inv.order
+              ? "Draft: not yet issued, so it has no number and can't be paid. Editing the order updates its items."
+              : "Draft: not yet issued, so it has no number and can't be paid."
             : `Issued ${formatDateTime(inv.issued_at!)}`}
           {inv.order && (
             <>

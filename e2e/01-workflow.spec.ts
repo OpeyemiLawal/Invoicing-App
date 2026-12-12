@@ -133,7 +133,7 @@ test("5-6. Create an order with several items, linked to the measurements", asyn
   await page.getByRole("button", { name: "Create order" }).click();
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/);
   ids.order = idFromUrl(page.url(), "orders");
-  await expectToast(page, "Order created.");
+  await expectToast(page, "Order created with a draft invoice.");
 
   const text = await mainText(page);
   expect(text).toMatch(new RegExp(`ORD-${YEAR}-0001`));
@@ -163,9 +163,14 @@ test("Dashboard shows the new order as active and due this week", async () => {
 
 test("7. Generate an invoice from the order", async () => {
   await page.goto(`/orders/${ids.order}`);
-  await page.getByRole("button", { name: "Create invoice" }).click();
-  await page.waitForURL(/\/invoices\/[0-9a-f-]{36}\/edit/);
+  // The order already has its draft invoice
+  await expect(page.getByRole("link", { name: "Draft invoice" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create invoice" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Review and issue" }).click();
+  await page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
   ids.invoice = idFromUrl(page.url(), "invoices");
+  await expect(page.locator("main")).toContainText("Editing the order updates its items.");
+  await page.goto(`/invoices/${ids.invoice}/edit`);
   await expect(page.locator("#items-0-description")).toHaveValue("Agbada – Cream lace");
   await expect(page.locator("#items-1-description")).toHaveValue("Trousers (Bootcut)");
   await page.getByRole("button", { name: "Save draft" }).click();

@@ -51,9 +51,12 @@ insert into ids values ('order_a', public.create_order(
 -- -----------------------------------------------------------------------------
 -- Invoice from an order
 -- -----------------------------------------------------------------------------
-select lives_ok(
-  format($$ insert into ids values ('inv_1', public.create_invoice_from_order(%L)) $$, (select id from ids where name = 'order_a')),
-  'Owner can create a draft invoice from an order'
+-- Since 20261212150000 every new order gets its draft invoice automatically
+insert into ids select 'inv_1', i.id from public.invoices i where i.order_id = (select id from ids where name = 'order_a');
+select is(
+  (select count(*)::int from ids where name = 'inv_1'),
+  1,
+  'Creating an order also creates its draft invoice'
 );
 
 select results_eq(

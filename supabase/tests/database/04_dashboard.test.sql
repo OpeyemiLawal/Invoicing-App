@@ -110,6 +110,10 @@ select public.set_order_status((select id from ids where name = 'o_delivered'), 
 select public.set_order_status((select id from ids where name = 'o_delivered'), 'delivered');
 select public.set_order_status((select id from ids where name = 'o_cancelled'), 'cancelled');
 
+-- Every order now gets a draft invoice automatically (20261212150000). This
+-- test counts its own invoices below, so discard the orders' drafts first.
+select public.discard_invoice_draft(i.id) from public.invoices i where i.status = 'draft' and i.order_id is not null;
+
 -- Invoices:
 --   draft (not outstanding), unpaid 50,000.10, partially paid 100,000 (40,000 paid),
 --   overdue 25,000.55, paid 10,000, void 70,000, reversed-payment 20,000 (counts as unpaid)

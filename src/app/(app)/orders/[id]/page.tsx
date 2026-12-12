@@ -28,7 +28,7 @@ import {
 
 export const metadata: Metadata = { title: "Order" };
 
-const FLASH = { created: "Order created.", saved: "Order saved." };
+const FLASH = { created: "Order created with a draft invoice.", saved: "Order saved." };
 
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const { id } = await params;
@@ -64,7 +64,21 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
       <OrderStatusActions orderId={order.id} status={order.status} />
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
-        {invoice ? (
+        {invoice?.status === "draft" ? (
+          <>
+            <span className="text-muted-foreground">Invoice</span>
+            <Link href={`/invoices/${invoice.id}`} className="font-medium underline-offset-4 hover:underline">
+              Draft invoice
+            </Link>
+            <InvoiceStatusBadge status={invoice.payment_status} />
+            <span className="basis-full text-muted-foreground sm:basis-0 sm:flex-1">
+              Follows this order&apos;s items until you issue it.
+            </span>
+            <Button asChild size="sm">
+              <Link href={`/invoices/${invoice.id}`}>Review and issue</Link>
+            </Button>
+          </>
+        ) : invoice ? (
           <>
             <span className="text-muted-foreground">Invoice</span>
             <Link href={`/invoices/${invoice.id}`} className="font-medium underline-offset-4 hover:underline">

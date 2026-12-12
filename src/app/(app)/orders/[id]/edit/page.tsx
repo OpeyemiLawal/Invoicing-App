@@ -18,7 +18,7 @@ export default async function EditOrderPage({ params }: PageProps<"/orders/[id]/
 
   return (
     <div className="grid grid-cols-1 max-w-3xl gap-6">
-      <PageHeader title={`Edit ${order.order_number}`} description="The order number and customer can't be changed." />
+      <PageHeader title={`Edit ${order.order_number}`} description="The order number and customer can't be changed. Item changes also update the order's draft invoice." />
       <OrderForm
         orderId={order.id}
         customers={[]}

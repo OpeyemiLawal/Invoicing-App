@@ -220,8 +220,8 @@ select lives_ok(
       jsonb_build_object('category', 'Shirt', 'quantity', 1, 'unit_price', '15000'))),
   'Editing an order keeps styles');
 
--- Invoice from the order mentions the style
-insert into ids values ('inv', public.create_invoice_from_order(pg_temp.id('order')));
+-- The order's automatic draft invoice mentions the style, and followed the edit above
+insert into ids select 'inv', i.id from public.invoices i where i.order_id = pg_temp.id('order') and i.status = 'draft';
 select results_eq(
   format($$ select description from public.invoice_items where invoice_id = %L order by position $$, pg_temp.id('inv')),
   $$ values ('Trousers (Bootcut) – Navy wool'), ('Shirt') $$,

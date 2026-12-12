@@ -41,7 +41,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/orders/
 
   return (
     <div className="grid grid-cols-1 max-w-3xl gap-6">
-      <PageHeader title="New order" description="The order number is created automatically when you save." />
+      <PageHeader title="New order" description="The order number and a draft invoice are created automatically when you save." />
       <OrderForm
         customers={customers}
         fixedCustomer={fixedCustomer}
