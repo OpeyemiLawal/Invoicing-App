@@ -216,11 +216,11 @@ export async function getActiveInvoiceForOrder(orderId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("invoices_with_balance")
-    .select("id, invoice_number, status, payment_status, balance_due::text")
+    .select("id, invoice_number, status, payment_status, total_amount::text, amount_paid::text, balance_due::text")
     .eq("order_id", orderId)
     .neq("status", "void")
     .maybeSingle();
-  return data as { id: string; invoice_number: string | null; status: string; payment_status: PaymentStatus; balance_due: string | null } | null;
+  return data as { id: string; invoice_number: string | null; status: "draft" | "issued"; payment_status: PaymentStatus; total_amount: string | null; amount_paid: string; balance_due: string | null } | null;
 }
 
 /** Active customers for the invoice customer picker. */

@@ -13,6 +13,31 @@ import { orderSchema, toOrderItemsPayload, type OrderFormValues } from "@/lib/va
 import { uuid } from "@/lib/validation/shared";
 
 /**
+ * Every order has an invoice from the start. create_order() makes the draft
+ * itself; if the database didn't (the auto-invoice migration isn't applied
+ * yet), make it here so nobody has to do it by hand. The order is already
+ * saved, so a failure is only logged: the order page still offers the button.
+ */
+async function ensureDraftInvoice(orderId: string) {
+  const supabase = await createClient();
+  const { data: existing, error: readError } = await supabase
+    .from("invoices")
+    .select("id")
+    .eq("order_id", orderId)
+    .limit(1);
+  if (!readError && existing.length > 0) return;
+
+  const { error } = await supabase.rpc("create_invoice_from_order", {
+    p_order_id: orderId,
+    p_client_request_id: null,
+  });
+  // 23505: the order already has its invoice.
+  if (error && error.code !== "23505") {
+    console.error("[auto invoice] order saved without a draft invoice", { orderId, code: error.code, message: error.message });
+  }
+}
+
+/**
  * @param clientRequestId one id per form submission attempt; the database
  *   returns the same order if it arrives twice (double click, retry).
  */
@@ -40,7 +65,10 @@ export async function createOrder(
     return { ok: false, error: dbErrorMessage(error, "We couldn't create this order. Please try again.") };
   }
 
+  await ensureDraftInvoice(orderId);
+
   revalidatePath("/orders");
+  revalidatePath("/invoices");
   revalidatePath(`/customers/${v.customerId}`);
   redirect(`/orders/${orderId}?created=1`);
 }

@@ -22,12 +22,18 @@ export function InvoiceActions({
   balanceDue,
   amountPaid,
   hasReplacement,
+  compact = false,
+  emphasised = true,
 }: {
   invoiceId: string;
   status: "draft" | "issued" | "void";
   balanceDue: string | null;
   amountPaid: string;
   hasReplacement: boolean;
+  /** Only the everyday next step (issue, record payment); used on the order page. */
+  compact?: boolean;
+  /** False when something else on the page is the main next step. */
+  emphasised?: boolean;
 }) {
   const [replacementRequestId] = useState(newRequestId);
 
@@ -36,7 +42,7 @@ export function InvoiceActions({
       <div className="flex flex-wrap gap-2">
         <ConfirmActionDialog
           trigger={
-            <Button>
+            <Button variant={emphasised ? "default" : "outline"}>
               <FileCheck2 aria-hidden />
               Issue invoice
             </Button>
@@ -57,21 +63,29 @@ export function InvoiceActions({
             Edit draft
           </Link>
         </Button>
-        <ConfirmActionDialog
-          trigger={
-            <Button variant="ghost">
-              <Trash2 aria-hidden />
-              Discard draft
-            </Button>
-          }
-          title="Discard this draft?"
-          description={<p>Drafts aren&apos;t financial records yet, so it will be deleted.</p>}
-          confirmLabel="Discard draft"
-          destructive
-          action={() => discardInvoiceDraft(invoiceId)}
-        />
+        {!compact && (
+          <ConfirmActionDialog
+            trigger={
+              <Button variant="ghost">
+                <Trash2 aria-hidden />
+                Discard draft
+              </Button>
+            }
+            title="Discard this draft?"
+            description={<p>Drafts aren&apos;t financial records yet, so it will be deleted.</p>}
+            confirmLabel="Discard draft"
+            destructive
+            action={() => discardInvoiceDraft(invoiceId)}
+          />
+        )}
       </div>
     );
+  }
+
+  if (status === "issued" && compact) {
+    return balanceDue && !isZeroAmount(balanceDue) ? (
+      <RecordPaymentDialog invoiceId={invoiceId} balanceDue={balanceDue} emphasised={emphasised} />
+    ) : null;
   }
 
   if (status === "issued") {

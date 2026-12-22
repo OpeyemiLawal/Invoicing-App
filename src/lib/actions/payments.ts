@@ -45,6 +45,8 @@ export async function recordPayment(
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/invoices");
   revalidatePath("/payments");
+  // Payments can be recorded from the order page too.
+  revalidatePath("/(app)/orders/[id]", "page");
   return {
     ok: true,
     message: "Payment recorded and receipt created.",

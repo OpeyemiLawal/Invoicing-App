@@ -166,7 +166,10 @@ test("7. Generate an invoice from the order", async () => {
   // The order already has its draft invoice
   await expect(page.getByRole("link", { name: "Draft invoice" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Create invoice" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Review and issue" }).click();
+  // It can be issued from here, or opened first
+  await expect(page.getByRole("region", { name: "Order progress" })).toContainText("Next: Issue the invoice");
+  await expect(page.getByRole("button", { name: "Issue invoice" })).toBeVisible();
+  await page.getByRole("link", { name: "Draft invoice" }).click();
   await page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
   ids.invoice = idFromUrl(page.url(), "invoices");
   await expect(page.locator("main")).toContainText("Editing the order updates its items.");

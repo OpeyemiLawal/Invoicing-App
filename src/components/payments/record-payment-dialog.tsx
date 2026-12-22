@@ -32,7 +32,16 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-export function RecordPaymentDialog({ invoiceId, balanceDue }: { invoiceId: string; balanceDue: string }) {
+export function RecordPaymentDialog({
+  invoiceId,
+  balanceDue,
+  emphasised = true,
+}: {
+  invoiceId: string;
+  balanceDue: string;
+  /** False when something else on the page is the main next step. */
+  emphasised?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -94,7 +103,7 @@ export function RecordPaymentDialog({ invoiceId, balanceDue }: { invoiceId: stri
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger asChild>
-        <Button>
+        <Button variant={emphasised ? "default" : "outline"}>
           <Banknote aria-hidden />
           Record payment
         </Button>

@@ -32,7 +32,16 @@ const CONFIRM_TEXT: Partial<Record<OrderStatus, string>> = {
     "Cancelling is final. The order and its items are kept in the history, but it can't be reopened or edited. Its draft invoice, if any, is discarded.",
 };
 
-export function OrderStatusActions({ orderId, status }: { orderId: string; status: OrderStatus }) {
+export function OrderStatusActions({
+  orderId,
+  status,
+  emphasised = true,
+}: {
+  orderId: string;
+  status: OrderStatus;
+  /** False when something else on the page is the main next step. */
+  emphasised?: boolean;
+}) {
   const [confirm, setConfirm] = useState<OrderStatus | null>(null);
   const [pending, startTransition] = useTransition();
   const next = ORDER_TRANSITIONS[status];
@@ -55,9 +64,10 @@ export function OrderStatusActions({ orderId, status }: { orderId: string; statu
   const others = next.filter((s) => s !== forward);
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {forward && (
         <Button
+          variant={emphasised ? "default" : "outline"}
           disabled={pending}
           onClick={() => (needsConfirmation(forward) ? setConfirm(forward) : apply(forward))}
         >
@@ -67,7 +77,8 @@ export function OrderStatusActions({ orderId, status }: { orderId: string; statu
       {others.map((to) => (
         <Button
           key={to}
-          variant={to === "cancelled" ? "ghost" : "outline"}
+          variant="ghost"
+          size="sm"
           className={to === "cancelled" ? "text-destructive hover:text-destructive" : undefined}
           disabled={pending}
           onClick={() => (needsConfirmation(to) ? setConfirm(to) : apply(to))}

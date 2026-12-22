@@ -22,6 +22,8 @@ function revalidateInvoice(id: string, customerId?: string) {
   revalidatePath("/invoices");
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/payments");
+  // Order pages show their invoice's status and actions.
+  revalidatePath("/(app)/orders/[id]", "page");
   if (customerId) revalidatePath(`/customers/${customerId}`);
 }
 

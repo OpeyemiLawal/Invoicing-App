@@ -76,6 +76,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         </div>
         <div className="flex flex-wrap gap-2">
           {!archived && (
+            <Button asChild>
+              <Link href={`/orders/new?customer=${id}`}>
+                <Plus aria-hidden />
+                Create order
+              </Link>
+            </Button>
+          )}
+          {!archived && (
             <Button asChild variant="outline">
               <Link href={`/customers/${id}/edit`}>
                 <Pencil aria-hidden />
@@ -127,7 +135,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             </CardDescription>
           </div>
           {!archived && (
-            <Button asChild size="sm">
+            <Button asChild size="sm" variant="outline">
               <Link href={`/customers/${id}/measurements/new`}>
                 <Plus aria-hidden />
                 {profiles.length ? "New measurements" : "Add measurements"}
@@ -152,7 +160,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             </CardDescription>
           </div>
           {!archived && (
-            <Button asChild size="sm">
+            <Button asChild size="sm" variant="outline">
               <Link href={`/orders/new?customer=${id}`}>
                 <Plus aria-hidden />
                 New order

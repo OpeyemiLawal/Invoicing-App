@@ -14,7 +14,6 @@ export function CreateInvoiceFromOrderButton({ orderId }: { orderId: string }) {
   const [requestId] = useState(newRequestId);
   return (
     <Button
-      variant="outline"
       disabled={pending}
       onClick={() =>
         startTransition(async () => {

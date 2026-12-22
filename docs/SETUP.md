@@ -109,6 +109,8 @@ pnpm test:e2e                          # starts its own app server on port 3100
 | `20261210120100_storage_business_assets.sql` | Private `business-assets` bucket (PNG/JPEG/WebP, 2 MB) + storage policies |
 | `20261210180000_invoices_payments_receipts.sql` | **Milestone 3:** `invoices`, `invoice_items`, `payments`, `payment_reversals`, `receipts`, views `invoices_with_balance`, `payments_with_status`, `customer_balances`, invoice/payment functions, RLS. Also widens `document_counters`, adds `orders (business_id, customer_id, id)` unique key and an order-cancellation guard. |
 | `20261210150000_customers_measurements_orders.sql` | **Milestone 2:** `customers`, `measurement_templates`, `measurement_profiles`, `measurement_values`, `orders`, `order_items`, `document_counters`, view `orders_with_totals`, write functions, RLS |
+| `20261212150000_auto_invoice_orders.sql` | Every new order gets a draft invoice automatically; editing the order updates it, cancelling discards it |
+| `20261222060000_backfill_order_invoices.sql` | One-time: adds the draft invoice to open orders that never had one |
 
 **Scoping model:** every business table has a `business_id`. `business_settings.id` is the business id. A user's business is found through `profiles.business_id` by `current_business_id()`, which every RLS policy uses. Staff accounts later = more profiles on the same business, no data migration.
 
