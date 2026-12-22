@@ -5,6 +5,7 @@ import { getPayment } from "@/lib/data/payments";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { isZeroAmount } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/invoices/status";
+import { RECEIPT_THANKS, RECEIPT_WELCOME_BACK } from "@/lib/receipt-message";
 import { DocumentActions } from "@/components/documents/document-actions";
 import { ReversedBadge } from "@/components/invoices/invoice-status-badge";
 import { ReversePaymentButton } from "@/components/payments/reverse-payment-button";
@@ -91,6 +92,12 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
                 ? "This payment settled the invoice in full."
                 : "This receipt acknowledges this payment only; the invoice is not yet fully paid."}
             </p>
+            {!r.is_reversed && (
+              <div className="border-t pt-5 text-center">
+                <p className="font-semibold">{RECEIPT_THANKS}</p>
+                <p className="text-sm text-muted-foreground">{RECEIPT_WELCOME_BACK}</p>
+              </div>
+            )}
             {p.notes && <p className="text-sm whitespace-pre-line">Notes: {p.notes}</p>}
             <DocumentActions
               pdfUrl={`/receipts/${r.id}/pdf`}

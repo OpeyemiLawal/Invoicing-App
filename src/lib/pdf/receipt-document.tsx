@@ -3,6 +3,7 @@ import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { isZeroAmount, percentCollected } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/invoices/status";
+import { RECEIPT_THANKS, RECEIPT_WELCOME_BACK } from "@/lib/receipt-message";
 import type { BusinessSnapshot, CustomerSnapshot, PaymentMethod } from "@/lib/supabase/database.types";
 import { BusinessHeader, CustomerBlock } from "@/lib/pdf/invoice-document";
 import { C, s } from "@/lib/pdf/styles";
@@ -46,7 +47,7 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
 export function ReceiptDocument({ d }: { d: ReceiptPdfData }) {
   return (
     <Document title={`Receipt ${d.receiptNumber}`} author={d.business.name} creator="Body Amor">
-      <Page size="A5" style={[s.page, { paddingHorizontal: 32, paddingTop: 26, paddingBottom: 26, fontSize: 9 }]}>
+      <Page size="A5" style={[s.page, { paddingHorizontal: 32, paddingTop: 26, paddingBottom: 16, fontSize: 9 }]}>
         <PdfTapeEdge width={A5_WIDTH} />
         <PdfWatermark pageWidth={A5_WIDTH} pageHeight={A5_HEIGHT} fontSize={84} />
         {d.isReversed ? (
@@ -55,7 +56,7 @@ export function ReceiptDocument({ d }: { d: ReceiptPdfData }) {
           </Text>
         ) : null}
 
-        <View style={[s.header, { marginTop: 14, marginBottom: 16 }]}>
+        <View style={[s.header, { marginTop: 10, marginBottom: 12 }]}>
           <BusinessHeader business={d.business} logo={d.logo} />
           <View style={{ alignItems: "flex-end" }}>
             <Text style={[s.docTitle, { fontSize: 30 }]}>Receipt</Text>
@@ -112,7 +113,15 @@ export function ReceiptDocument({ d }: { d: ReceiptPdfData }) {
           Figures are as at the time of this payment.
         </Text>
 
-        <View style={[s.footer, { marginTop: 12, paddingTop: 7 }]} wrap={false}>
+        {/* No thank-you on a reversed payment */}
+        {!d.isReversed ? (
+          <View style={{ marginTop: 10, alignItems: "center" }} wrap={false}>
+            <Text style={[s.bold, { fontSize: 11, color: C.ink, textAlign: "center" }]}>{RECEIPT_THANKS}</Text>
+            <Text style={[s.muted, { marginTop: 1, textAlign: "center" }]}>{RECEIPT_WELCOME_BACK}</Text>
+          </View>
+        ) : null}
+
+        <View style={[s.footer, { marginTop: 9, paddingTop: 6 }]} wrap={false}>
           {d.business.receipt_footer ? <Text style={{ color: C.text, fontSize: 9.5 }}>{d.business.receipt_footer}</Text> : null}
           <Text style={{ marginTop: 4 }}>Amounts in Nigerian Naira (₦). Generated {formatDateTime(d.generatedAt)}.</Text>
         </View>
